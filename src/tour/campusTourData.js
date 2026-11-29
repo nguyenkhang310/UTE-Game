@@ -42,6 +42,10 @@ export const CAMPUS_MAPS = {
       [[-29,0],[-29,-23],[-41.5,-23],[-41.5,-29],[-34.3,-29],[-34.3,-36.72]],
     ],
   },
+  'khu-a': {
+    // Khu A opens at street level in the shared viewer.
+    title: 'Khu A', url: 'maps/khu-a/index.html',
+  },
   'khu-b': {
     title: 'Khu B', url: 'index.html',
     target: [-17, 0, 17.5], span: [94, 144], elevation: 1.12,

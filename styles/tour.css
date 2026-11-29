@@ -76,7 +76,7 @@ body:has(.campus-tour) #enter-btn { padding: 12px 16px; font-size: 12px; margin-
   .tour-brand span { font-size: 17px; }
   .tour-brand small { font-size: 8px; }
   .tour-maps { order: 3; width: 100%; justify-content: center; padding: 3px; }
-  .tour-maps a { font-size: 11px; padding: 8px 12px; }
+  .tour-maps a { font-size: 11px; padding: 8px clamp(7px, 2.5vw, 12px); }
   .tour-overview { padding: 9px 12px; font-size: 11px; }
   .tour-tools { top: 112px; left: 12px; }
   .tour-tools button { font-size: 11px; padding: 8px 10px; }

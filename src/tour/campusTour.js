@@ -44,7 +44,7 @@ export class CampusTour {
     shell.setAttribute('aria-label', 'Khám phá khuôn viên');
     shell.innerHTML = `
       <header class="tour-header">
-        <a class="tour-brand" href="${new URL('../../maps/index.html', import.meta.url).href}"><span>HCMUTE</span><small>KHÁM PHÁ KHUÔN VIÊN</small></a>
+        <a class="tour-brand" href="${new URL('../../maps/index.html', import.meta.url).href}"><span>HCMUTE</span><small>CHỌN BẢN ĐỒ ↗</small></a>
         <nav class="tour-maps" aria-label="Chuyển khu vực"></nav>
         <button class="tour-overview" type="button">↗ Toàn cảnh <kbd>M</kbd></button>
       </header>
