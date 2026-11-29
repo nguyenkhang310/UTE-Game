@@ -1,4 +1,4 @@
-// Cấu hình trung tâm cho bản demo Khu B & Miếu thờ HCMUTE.
+// Cấu hình Khu B; bầu không khí, đèn pin và ngân sách render dùng chung cả ba map.
 // Mọi toạ độ tính bằng mét, hệ trục của Three.js.
 
 export const CONFIG = {
@@ -29,6 +29,16 @@ export const CONFIG = {
   fogColor: 0x0b0e14,
   fogDensity: 0.027,
   backgroundColor: 0x07090d,
+  // Central Tower is viewed across a 60–120 m forecourt. B's dense courtyard
+  // fog would hide its facade completely at those distances.
+  environmentProfiles: {
+    'trung-tam': {
+      fogDensity: 0.0065,
+      ambientIntensity: 1.05,
+      moonIntensity: 1.4,
+      moonPosition: [-35, 55, 65],
+    },
+  },
   render: {
     maxPixelRatio: 1.5,
     maxPixels: 1920 * 1080,

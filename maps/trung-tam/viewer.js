@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { CampusTour } from '../../src/tour/campusTour.js';
+import { createEnvironment } from '../../src/world/environment.js';
+import { createLocalLighting, campusLampAnchors } from '../../src/world/localLights.js';
+import { Flashlight } from '../../src/player/flashlight.js';
+import { CONFIG } from '../../src/config.js';
 
 const canvas = document.querySelector('#scene');
 const menu = document.querySelector('#menu');
@@ -17,24 +22,37 @@ try {
 }
 
 async function start() {
+  const isZoneA = document.body.classList.contains('zone-a');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.09;
+  renderer.toneMappingExposure = isZoneA ? 1.09 : 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.autoUpdate = !isZoneA;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 290);
+  scene.add(camera);
+  const mapId = document.body.classList.contains('zone-e') ? 'khu-e' : 'trung-tam';
+  const environment = isZoneA ? null : createEnvironment(scene, mapId);
+  const flashlight = isZoneA ? null : new Flashlight(camera);
+  const torchHUD = document.createElement('p');
+  if (flashlight) {
+    torchHUD.className = 'campus-torch';
+    torchHUD.textContent = 'ĐÈN PIN TẮT [F]';
+    document.body.append(torchHUD);
+  }
   const controls = new PointerLockControls(camera, canvas);
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = Math.PI - 0.10;
-  const sun = illuminate(scene, renderer);
   const model = await new GLTFLoader().loadAsync(canvas.dataset.model, (event) => {
     if (event.total > 0) enter.textContent = `Đang tải… ${Math.min(99, Math.round(100 * event.loaded / event.total))}%`;
   });
 
-  const { colliders, floors, views, limits } = prepareCampus(scene, model.scene, renderer);
+  const { colliders, floors, views, limits, lamps, landmarkLights } = prepareCampus(scene, model.scene, renderer, isZoneA);
+  // Reserve two of the six night lights for the illuminated rooftop sign.
+  const updateLighting = isZoneA ? createDayLighting(scene, renderer, camera) : createLocalLighting(scene,
+    [...lamps, ...campusLampAnchors(mapId)], CONFIG.render.localLightCount - landmarkLights.length);
   const sound = canvas.dataset.sound === 'khu-a'
     ? (await import('../khu-a/sound.js')).courtyardSound(camera, model.scene) : null;
   const keys = new Set();
@@ -43,8 +61,8 @@ async function start() {
   const radius = 0.32;
   const forward = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
-  let lastShadowArea = '';
   let needsRender = true;
+  let tour = null;
 
   function floorHeight(x, z) {
     for (const floor of floors) {
@@ -65,32 +83,20 @@ async function start() {
     });
   }
 
-  function updateShadow() {
-    const x = Math.round(camera.position.x / 12) * 12;
-    const z = Math.round(camera.position.z / 12) * 12;
-    const area = `${x},${z}`;
-    if (lastShadowArea === area) return;
-    lastShadowArea = area;
-    sun.target.position.set(x, 0, z);
-    sun.position.set(x - 57, 78, z + 40);
-    sun.target.updateMatrixWorld();
-    renderer.shadowMap.needsUpdate = true;
-  }
-
   function goTo(viewKey) {
     const view = views.get(viewKey);
     if (!view) return;
     camera.position.copy(view.position);
     camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
     for (const button of viewpointButtons) button.setAttribute('aria-pressed', String(button.dataset.view === viewKey));
-    updateShadow();
+    updateLighting(camera.position);
     needsRender = true;
   }
 
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1920 * 1080 / (innerWidth * innerHeight))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, CONFIG.render.maxPixelRatio, Math.sqrt(CONFIG.render.maxPixels / (innerWidth * innerHeight))));
     renderer.setSize(innerWidth, innerHeight, false);
     needsRender = true;
   }
@@ -100,8 +106,15 @@ async function start() {
   window.addEventListener('resize', resize);
   window.addEventListener('blur', () => keys.clear());
   window.addEventListener('keydown', (event) => {
-    if (controls.isLocked && event.code === 'Escape') controls.unlock();
-    if (!controls.isLocked || !movementKeys.has(event.code)) return;
+    if (!controls.isLocked) return;
+    if (event.code === 'Escape') controls.unlock();
+    if (flashlight && event.code === 'KeyF' && !event.repeat) {
+      event.preventDefault();
+      const on = flashlight.toggle();
+      torchHUD.textContent = `ĐÈN PIN ${on ? 'BẬT' : 'TẮT'} [F]`;
+      needsRender = true;
+    }
+    if (!movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
   });
@@ -112,30 +125,64 @@ async function start() {
     needsRender = true;
     notice.textContent = '';
     menu.hidden = true;
+    tour?.setWalking(true);
   });
   controls.addEventListener('unlock', () => {
     sound?.pause();
     keys.clear();
-    menu.hidden = false;
+    menu.hidden = Boolean(tour?.active);
+    tour?.setWalking(false);
     enter.textContent = 'Tiếp tục';
-    enter.focus();
+    if (!menu.hidden) enter.focus();
   });
   document.addEventListener('pointerlockerror', () => {
     notice.textContent = 'Trình duyệt chưa khóa được chuột. Bấm nút vào bản đồ để thử lại.';
   });
   enter.addEventListener('click', () => {
+    if (tour?.active) return;
     sound?.start();
     controls.lock();
   });
   for (const button of viewpointButtons) {
     button.disabled = !views.has(button.dataset.view);
-    button.addEventListener('click', () => goTo(button.dataset.view));
+    button.addEventListener('click', () => {
+      if (tour) tour.visit(button.dataset.view);
+      else goTo(button.dataset.view);
+    });
   }
 
   resize();
   goTo(canvas.dataset.startView);
   enter.textContent = 'Đi bộ';
   enter.disabled = false;
+  if (!isZoneA) {
+    tour = new CampusTour({
+      mapId,
+      scene, camera, canvas, views,
+      onVisit: point => {
+        keys.clear();
+        camera.position.copy(point.position);
+        camera.rotation.set(point.pitch, point.yaw, 0, 'YXZ');
+        for (const button of viewpointButtons) button.setAttribute('aria-pressed', String(button.dataset.view === point.key));
+        document.querySelector('.menu-panel h1').textContent = point.title;
+        document.querySelector('.map-description').textContent = point.detail;
+        enter.textContent = 'Đi bộ từ đây';
+        updateLighting(camera.position);
+      },
+      onMode: active => {
+        environment.setOverview(active);
+        flashlight.spot.visible = !active;
+        flashlight.fill.visible = !active;
+        keys.clear();
+        menu.hidden = active;
+        updateLighting(camera.position, !active);
+      },
+      onInvalidate: () => { needsRender = true; },
+    });
+    updateLighting(camera.position, !tour.active);
+  }
+  // Inspection hooks for route/collision checks in the local browser.
+  window.__campus = { scene, camera, renderer, controls, tour, views, colliders, floors, limits, blocked, flashlight, environment, landmarkLights };
 
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .045);
@@ -156,7 +203,7 @@ async function start() {
       if (!blocked(nextX, camera.position.z)) camera.position.x = nextX;
       if (!blocked(camera.position.x, nextZ)) camera.position.z = nextZ;
       sound?.move(camera.position);
-      updateShadow();
+      updateLighting(camera.position);
       needsRender = true;
     }
     if (controls.isLocked) {
@@ -166,14 +213,19 @@ async function start() {
         needsRender = true;
       }
     }
+    if (!tour?.active && flashlight?.on) {
+      flashlight.update(dt);
+      needsRender = true;
+    }
     if (needsRender) {
-      renderer.render(scene, camera);
+      tour?.update();
+      renderer.render(scene, tour?.active ? tour.camera : camera);
       needsRender = false;
     }
   });
 }
 
-function illuminate(scene, renderer) {
+function createDayLighting(scene, renderer, camera) {
   scene.fog = new THREE.FogExp2(0xb4cedc, 0.0047);
   const sky = document.createElement('canvas');
   sky.width = 256;
@@ -210,13 +262,26 @@ function illuminate(scene, renderer) {
   sun.shadow.bias = -.00012;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  return sun;
+  let lastShadowArea = '';
+  return () => {
+    const x = Math.round(camera.position.x / 12) * 12;
+    const z = Math.round(camera.position.z / 12) * 12;
+    const area = `${x},${z}`;
+    if (lastShadowArea === area) return;
+    lastShadowArea = area;
+    sun.target.position.set(x, 0, z);
+    sun.position.set(x - 57, 78, z + 40);
+    sun.target.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true;
+  };
 }
 
-function prepareCampus(scene, root, renderer) {
+function prepareCampus(scene, root, renderer, isZoneA) {
   const colliders = [];
   const floors = [];
   const views = new Map();
+  const lamps = [];
+  const landmarkLights = [];
   let limits = { minX: -103.5, maxX: 67.5, minZ: -86.5, maxZ: 24 };
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const scale = new THREE.Vector3();
@@ -230,6 +295,9 @@ function prepareCampus(scene, root, renderer) {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
         if (material.map) material.map.anisotropy = anisotropy;
+        if (!isZoneA && material.emissiveIntensity > 0 && material.emissive?.getHex()) material.emissiveIntensity = Math.max(1.1, material.emissiveIntensity);
+        // Lit rooftop lettering must remain legible through the campus fog.
+        if (material.userData.nightLandmark) material.fog = false;
         if (material.userData.leafCutout) {
           material.alphaTest = 0.46;
           material.transparent = false;
@@ -253,10 +321,24 @@ function prepareCampus(scene, root, renderer) {
       else if (data.walkCollider) colliders.push(area);
       else floors.push({ ...area, start: data.floorStart, end: data.floorEnd, axis: data.floorAxis });
     }
-    if (data.centralLight) {
-      const light = new THREE.PointLight(0xffeed7, data.centralLight, 10.0);
+    if (isZoneA && data.centralLight) {
+      const light = new THREE.PointLight(0xffeed7, data.centralLight, 10);
       object.getWorldPosition(light.position);
       scene.add(light);
+    } else if (data.centralLight) {
+      lamps.push({ position: object.getWorldPosition(new THREE.Vector3()),
+        color: 0xffda9e, intensity: data.centralLight, range: data.centralRange ?? 12 });
+    }
+    if (data.landmarkLight && landmarkLights.length < 2 && Array.isArray(data.landmarkTarget)) {
+      const light = new THREE.SpotLight(0xffdfb4, data.landmarkLight,
+        data.landmarkRange || 9, Math.PI / 2.5, .8, 2);
+      object.getWorldPosition(light.position);
+      const [x,y,z] = data.landmarkTarget;
+      light.target.position.set(x,z,-y);
+      light.name = 'Đèn hắt bảng tên trên mái';
+      light.castShadow = false;
+      scene.add(light,light.target);
+      landmarkLights.push(light);
     }
     if (data.viewKey) {
       views.set(data.viewKey, { position: object.getWorldPosition(new THREE.Vector3()),
@@ -265,5 +347,5 @@ function prepareCampus(scene, root, renderer) {
   });
   floors.sort((a, b) => (a.maxX - a.minX) * (a.maxZ - a.minZ)
     - (b.maxX - b.minX) * (b.maxZ - b.minZ));
-  return { colliders, floors, views, limits };
+  return { colliders, floors, views, limits, lamps, landmarkLights };
 }

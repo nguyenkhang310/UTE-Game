@@ -55,6 +55,8 @@
   gap: 1rem;
 }
 
+.map-picker .tour-intro { color: var(--muted); line-height: 1.6; margin: -1rem 0 2rem; max-width: 36rem; }
+
 .map-card {
   position: relative;
   display: flex;

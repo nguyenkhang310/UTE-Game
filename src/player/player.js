@@ -32,6 +32,7 @@ export class Player {
     this.verticalVelocity = 0;
     this.grounded = true;
     this.jumpQueued = false;
+    this.enabled = true;
 
     this.controls = new PointerLockControls(camera, document.body);
     this.controls.minPolarAngle = 0.12;
@@ -59,6 +60,7 @@ export class Player {
   }
 
   lock() {
+    if (!this.enabled) return;
     if (document.pointerLockElement !== document.body) this.controls.lock();
   }
 
@@ -72,7 +74,7 @@ export class Player {
   }
 
   update(dt) {
-    if (!this.camera) return;
+    if (!this.camera || !this.enabled) return;
 
     const move = new THREE.Vector3();
     const forward = new THREE.Vector3();
@@ -230,6 +232,7 @@ export class Player {
   }
 
   _onKeyDown(event) {
+    if (!this.enabled) return;
     if (event.code === 'AltLeft' || event.code === 'AltRight') {
       event.preventDefault();
       event.stopPropagation();
@@ -247,6 +250,7 @@ export class Player {
     }
 
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+      if (!this.isLocked) return;
       this.keys.add(event.code);
       if (event.code.startsWith('Key')) event.preventDefault();
     }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
+import { createLocalLighting } from './localLights.js';
 
 // Tải khu B đã dựng trong Blender và tự sinh collider từ tên object.
 
@@ -206,31 +207,6 @@ function createTopMeasure(root, floors, reach = 2.2) {
     }
     // Không thấy hình học nào: đây là vách chặn vô hình, giữ nguyên tác dụng chặn.
     return top === -Infinity ? Infinity : top;
-  };
-}
-
-function createLocalLighting(scene, lamps) {
-  // Reuse the same lights so changing neighborhoods does not recompile materials.
-  const activeLights = lamps.slice(0, CONFIG.render.localLightCount).map(() => {
-    const light = new THREE.PointLight(0xffffff, 0);
-    scene.add(light);
-    return light;
-  });
-  const lastPosition = new THREE.Vector3(Infinity, Infinity, Infinity);
-
-  return (cameraPosition) => {
-    if (lastPosition.distanceToSquared(cameraPosition) < 0.5 ** 2) return;
-    lastPosition.copy(cameraPosition);
-    for (const lamp of lamps) lamp.distanceSquared = lamp.position.distanceToSquared(cameraPosition);
-    lamps.sort((a, b) => a.distanceSquared - b.distanceSquared);
-    for (let index = 0; index < activeLights.length; index++) {
-      const light = activeLights[index];
-      const lamp = lamps[index];
-      light.position.copy(lamp.position);
-      light.color.setHex(lamp.color);
-      light.intensity = lamp.intensity;
-      light.distance = lamp.range;
-    }
   };
 }
 

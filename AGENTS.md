@@ -1,6 +1,6 @@
 # UTE Game
 
-Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu B là cảnh ban đêm có đèn pin, giọng thì thầm và tương tác ở miếu. Trung tâm, Khu E và Khu A dùng cảnh ban ngày. Khu A có sự kiện âm thanh dưới mái che.
+Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu B là cảnh ban đêm có đèn pin, giọng thì thầm và tương tác ở miếu. Tòa nhà Trung tâm và Khu E cũng dùng trời đêm âm u, sương mù và đèn pin như Khu B. Khu A dùng cảnh ban ngày và có sự kiện âm thanh dưới mái che.
 
 ## Chạy và tìm đúng bản đồ
 
@@ -12,10 +12,18 @@ Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu B l
 | `/` | `index.html`, `src/main.js`, `styles/main.css` | `assets/khu-b-courtyard.glb`, `mieu-tho-audio.wav` |
 | `/maps/index.html` | Trang chọn bản đồ và giao diện chung trong `maps/maps.css` | Ảnh xem trước từng map |
 | `/maps/trung-tam/index.html` | `maps/trung-tam/viewer.js` và `viewer.css` | `maps/trung-tam/trung-tam.glb` |
-| `/maps/khu-e/index.html` | Dùng chung viewer ban ngày trong `maps/trung-tam/` | `maps/khu-e/khu-e.glb` |
+| `/maps/khu-e/index.html` | Dùng chung viewer trong `maps/trung-tam/` | `maps/khu-e/khu-e.glb` |
 | `/maps/khu-a/index.html` | Viewer ban ngày và `maps/khu-a/sound.js` | `maps/khu-a/khu-a.glb` |
 
 Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ chỉ tự mở `index.html` cho đường dẫn `/`.
+
+## Toàn cảnh 3D và các điểm tham quan
+
+- Cả ba bản đồ mở ở góc nhìn trên cao. `src/tour/campusTour.js` quản lý camera toàn cảnh riêng, mốc bấm, đường chỉ dẫn và chuyển bản đồ; `src/tour/campusTourData.js` giữ dữ liệu mốc và tuyến theo hệ tọa độ Three.js. Giao diện dùng chung trong `styles/tour.css`.
+- Kéo để xoay, cuộn hoặc bấm +/− để thu phóng. Bấm mốc hoặc danh sách để xuống xem, kéo để nhìn quanh rồi bấm **Đi bộ** để khóa chuột. **M** mở/đóng toàn cảnh và giữ vị trí người chơi; **Esc** thoát toàn cảnh hoặc nhả chuột khi đi bộ.
+- URL `?view=<key>` hợp lệ vào thẳng điểm tương ứng; giá trị không hợp lệ mở toàn cảnh. Liên kết chuyển khu nằm ở mốc `sang-e` của Trung tâm và `tu-trung-tam` của Khu E. Đến gần mốc sẽ thấy nút chuyển khu; phím **G** cũng kích hoạt liên kết. Mỗi trang chỉ tải GLB của map hiện tại.
+- Toàn cảnh chỉ render khi góc nhìn/giao diện cần cập nhật. Toàn cảnh cả ba map giữ tông trời đêm, tăng nhẹ ánh trăng và bỏ sương mù để đọc bố trí. Khu B tắt âm lượng khi xem trên cao; xuống đất khôi phục sương mù, đèn gần người chơi và trạng thái đèn pin. Không dùng camera người chơi để bay lên: sẽ ảnh hưởng cao độ, va chạm và giới hạn vòng lặp Khu B.
+- Khi thêm mốc, đối chiếu `viewKey` trong GLB hoặc đặt vị trí rõ ràng; kiểm tra vị trí và từng đoạn tuyến với collider. Mốc mái nhà chỉ là `anchor` cho nút; `position` phải là vị trí đứng hợp lệ ở mặt đất. Ghi nhận nguồn tham chiếu và giới hạn trong `docs/campus-tour.md`.
 
 ## Khu B
 
@@ -33,9 +41,12 @@ Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ chỉ t�
 
 ## Tòa nhà Trung tâm
 
-- `maps/trung-tam/viewer.js` quản lý di chuyển, chiếu sáng và kiểm tra va chạm cho các map ban ngày. Từng trang chọn GLB và điểm vào qua `data-model` và `data-start-view`. Các điểm vào được lấy từ mốc trong GLB. Chọn điểm đứng, bấm **Đi bộ**, rồi dùng WASD hoặc phím mũi tên, Shift và Esc.
+- `maps/trung-tam/viewer.js` quản lý di chuyển, chiếu sáng và kiểm tra va chạm cho hai map Trung tâm/Khu E. Từng trang chọn GLB và điểm vào qua `data-model` và `data-start-view`. Các điểm vào được lấy từ mốc trong GLB. Chọn điểm đứng, bấm **Đi bộ**, rồi dùng WASD hoặc phím mũi tên, Shift, F và Esc.
+- Bảng đỉnh tháp ghi hai dòng theo ảnh mới: **TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT** / **THÀNH PHỐ HỒ CHÍ MINH**. Builder tạo chữ đỏ nổi phát sáng, phù hiệu bên trái, khung thép và hai đèn hắt. Material `nightLandmark` giữ chữ rõ trong sương; `landmarkLight`, `landmarkTarget` (tọa độ Blender) và `landmarkRange` cấp dữ liệu cho đèn rọi không đổ bóng. Khi sửa phải xuất lại cả `.blend` và `.glb`.
+- Cổng A nằm ở ranh phía trước, lệch trái trục vườn, mặt cổng cùng hướng với mặt chính Trung tâm. Tâm cổng trong Blender là `(-40, -39, 0)`; lối ô tô đi theo X = `-43.8`. Từ cổng đi vào nhánh cong bên trái vườn, tới góc tòa rồi rẽ vào sân trước; đường ngang còn nối tới trục đi bộ giữa vườn và sân bóng. Đối chiếu tour chính thức `https://360.hcmute.edu.vn/`, không đặt cổng trở lại bên hông tòa. Mốc `sau-cong` ở Three.js `(-43.8, 1.69, 27.5)`. Kích thước vẫn ước lượng từ ảnh.
+- Trung tâm dùng `CONFIG.environmentProfiles['trung-tam']`: sương `0.0065`, ánh nền `1.05`, ánh trăng `1.4` chiếu từ phía trước. Giữ trời tối nhưng phải nhìn rõ kính, lam và các tầng từ sân/cổng; không áp sương dày `0.027` của sân B cho khoảng nhìn xa 60–120 m. Khu B/E giữ cấu hình mặc định.
 - Khi nhìn chính diện tòa nhà, sân bóng nằm bên phải, qua đường dọc. Có thể đi qua khe lưới ở cạnh giáp tòa nhà hoặc chọn **Sân bóng** để vào thẳng sân. Đường bên trái uốn quanh vườn và gặp đường ngang phía trước.
-- Bóng nắng cập nhật khi chuyển vùng. Cảnh vẽ lại khi người chơi di chuyển, đổi góc nhìn, chọn điểm đứng hoặc đổi kích thước cửa sổ. Khi sửa render của một map, kiểm tra entry point của map đó trước.
+- Trời đêm dùng chung `src/world/environment.js`, màu trời/sương trong `src/config.js`. `src/world/localLights.js` dùng tối đa 6 đèn cục bộ (Trung tâm dành 2 đèn cho bảng tên và 4 đèn gần camera), lấy mốc từ GLB và các chụp đèn đã có trong builder. Cả ba map dùng chung `src/player/flashlight.js`; F bật/tắt đèn, chỉ đèn pin tạo bóng 512 px. Cảnh Trung tâm/E chỉ vẽ lại khi di chuyển, đổi góc, chọn điểm, resize hoặc khi đèn pin đang bật để cập nhật chập chờn. Khi sửa render của một map, kiểm tra entry point của map đó trước.
 
 ## Khu E
 
@@ -73,13 +84,14 @@ blender --background --python-exit-code 1 --python tools/build_zone_e.py
 Để đối chiếu Khu B với ảnh, thêm `-- --preview /tmp/ute-khu-b cua-khoa re-phai san-trong mat-bang` vào lệnh đầu. Tham số đầu là tiền tố đường dẫn ảnh. Với Trung tâm và Khu E, thêm `-- --preview` để render các ảnh `preview-*.jpg` vào thư mục map. Có thể truyền các tên góc sau `--preview` để chỉ dựng các ảnh cần dùng.
 
 - Các cảnh dùng mét. Blender có trục Z hướng lên, xuất GLB sang Three.js theo `(x, y, z) -> (x, z, -y)`. Dùng đúng hệ trục khi phối hợp điểm đặt trong builder và `src/config.js`.
-- Giữ tùy chọn xuất glTF extras. `walkCollider` đánh dấu thể tích chặn, `floorStart`, `floorEnd` và `floorAxis` mô tả cao độ sàn hoặc dốc. Đường dốc theo `depth` đọc từ Z lớn về Z nhỏ trong Three.js. `courtyardLight` và `centralLight` là mốc đèn của từng map. Trung tâm có thêm `viewKey`, `viewYaw`, `viewPitch`. Các helper trong builder đã tạo metadata theo dạng loader cần.
-- Khi thay hình học, cập nhật builder và xuất lại cả cặp `.blend` và `.glb` tương ứng. Mở trang game để kiểm tra bản GLB vì camera và đèn render trong Blender có thiết lập riêng.
+- Giữ tùy chọn xuất glTF extras. `walkCollider` đánh dấu thể tích chặn, `floorStart`, `floorEnd` và `floorAxis` mô tả cao độ sàn hoặc dốc. Đường dốc theo `depth` đọc từ Z lớn về Z nhỏ trong Three.js. `courtyardLight` và `centralLight` là mốc đèn của từng map; `centralRange` tùy chọn đặt tầm đèn đường (mặc định 12 m). Trung tâm có thêm `viewKey`, `viewYaw`, `viewPitch`. Các helper trong builder đã tạo metadata theo dạng loader cần.
+- Khi thay hình học, cập nhật builder và xuất lại cả cặp `.blend` và `.glb` tương ứng. Mở trang game để kiểm tra bản GLB vì camera và đèn render trong Blender có thiết lập riêng. Ánh sáng đêm hiện được áp dụng lúc chạy Three.js; ảnh Blender cũ có thể vẫn là ban ngày. Trang chọn map dùng `preview-night.jpg` chụp từ game cho Trung tâm/E.
 
 ## Kiểm tra thay đổi và hiệu năng
 
 - Repo hiện chưa có bộ test tự động. Chạy `node --check <tệp-js>` cho các tệp JS đã sửa và `git diff --check`. Mở trang chọn bản đồ và các entry point liên quan khi thay đường dẫn hoặc tài nguyên dùng chung.
+- Với toàn cảnh, thử cả mốc trên mô hình và danh sách, xoay/zoom/đặt lại, ẩn đường đi, M từ trạng thái đang đi bộ rồi trở lại vị trí cũ. Kiểm tra liên kết Trung tâm ↔ Khu E, `?view=`, màn hình hẹp và tương tác E/F của Khu B sau khi quay về mặt đất. `window.__campus` cung cấp camera, tour, collider và renderer của hai map Trung tâm/Khu E; Khu B dùng `window.__demo.tour`.
 - Với Khu B, thử vào game, di chuyển từ bảng khoa tới sân trong, qua lối gạch tới miếu và bấm E ở mặt thờ. Kiểm tra va chạm khi lên bậc hoặc áp sát bồn cây. Bật F, thử đứng yên, quay nhìn và đi bộ.
 - Với Trung tâm, thử đi qua cổng, bậc sảnh và cửa, theo đường dọc qua khe lưới vào sân bóng. Với Khu E, thử đi dọc lối gạch từ đường vào sảnh khoa và từ sân xưởng vào nhà thể thao. Thử đổi điểm đứng và Esc để mở lại menu ở cả hai map.
-- Khu B dùng tối đa 6 đèn sân gần người chơi. Bóng đèn pin chỉ được tạo khi bật đèn và cập nhật theo vị trí hoặc góc nhìn. Độ phân giải render có giới hạn riêng cho màn hình mật độ cao. Khi chỉnh chất lượng, đo trong cùng trình duyệt, cùng kích thước cửa sổ, cùng vị trí và thử cả lúc bật lẫn tắt đèn. `window.__demo` cho phép xem camera, trạng thái game và `renderer.info.render` trong DevTools.
+- Ngân sách đèn cục bộ là 6: Trung tâm gồm 4 đèn gần người chơi và 2 đèn hắt bảng tên; Khu E có 6 đèn gần người chơi; Khu B có 6 đèn sân và thêm đèn miếu riêng. Bóng đèn pin chỉ được tạo khi bật đèn và cập nhật theo vị trí hoặc góc nhìn. Độ phân giải render có giới hạn riêng cho màn hình mật độ cao. Khi chỉnh chất lượng, đo trong cùng trình duyệt, cùng kích thước cửa sổ, cùng vị trí và thử cả lúc bật lẫn tắt đèn. `window.__demo` cho phép xem camera, trạng thái game và `renderer.info.render` trong DevTools.
 - Trước khi commit, xem danh sách tệp đã stage. Các video tham chiếu lớn phục vụ dựng cảnh cục bộ. Bản chơi chỉ cần tài nguyên được trang và loader nạp. Viết commit tiếng Việt nêu rõ thay đổi.

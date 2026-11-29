@@ -104,13 +104,16 @@ regular = system_font('Arial.ttf', 'arial.ttf')
 serif = system_font('Times New Roman Bold.ttf', 'timesbd.ttf')
 italic = system_font('Arial Bold Italic.ttf', 'arialbi.ttf')
 
-GATE_X, GATE_Y = -70.5, 27.0
+# Official 360 tour: Gate A is on the front boundary, left of the garden
+# axis, facing Vo Van Ngan. Its vehicle opening joins the southwest bend.
+# Distances remain estimates from the aerial image, not survey measurements.
+GATE_X, GATE_Y = -40.0, -39.0
 BUILDING_FRONT, BUILDING_BACK = 47.7, 77.6
 FLOOR = 1.63
 
 
 def gate_point(x,y,z):
-    return (GATE_X+y,GATE_Y-x,z)
+    return (GATE_X+x,GATE_Y+y,z)
 
 
 def gate_mesh(name, group=gate_group):
@@ -123,7 +126,7 @@ def bounds(x0,x1,y0,y1, *, label='Va chạm'):
 
 
 def gate_block(x0,x1,y0,y1):
-    bounds(GATE_X+y0,GATE_X+y1,GATE_Y-x1,GATE_Y-x0)
+    bounds(GATE_X+x0,GATE_X+x1,GATE_Y+y0,GATE_Y+y1)
 
 
 def walk_height(x0,x1,y0,y1,start,end,axis='y'):
@@ -134,7 +137,7 @@ def walk_height(x0,x1,y0,y1,start,end,axis='y'):
 
 def gate_text(name, caption, x,y,z,width,height, mat=black, font=bold,depth=.012):
     return text(name,caption,gate_point(x,y,z),mat,gate_signs,font,width,height,
-                yaw=-math.pi/2,depth=depth)
+                yaw=0,depth=depth)
 
 
 def flag(mesh,x,y,z,w,h, bands, *, phase=0, star=False):
@@ -202,6 +205,8 @@ for j in range(151):
     structure.span(((x,x+.012),(3.242,3.254),(5.59,7.83)),panel_seam)
 for x in (-6.24,-3.65,-1.05,1.22,3.4,6.0,8.22):
     structure.tube([(x,1.38,5.434),(x,1.38,5.47)],.109,warm_lamp,16)
+for x in (-3.65,6.0):
+    empty('Đèn dưới mái cổng A',physics,gate_point(x,1.38,5.40),centralLight=65,centralRange=13)
 structure.finish()
 
 gate_text('Biển cổng · Tiếng Việt','ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HỒ CHÍ MINH',0,-.537,7.11,18.60,.81,depth=.038)
@@ -310,15 +315,15 @@ gate_text('Chữ GS25','GS25',33.38,1.91,4.43,2.04,.65,paper)
 gate_text('Chữ Highlands','HIGHLANDS',41.45,1.91,4.36,4.10,.47,paper)
 
 terrain=Mesh('Nền khuôn viên hành chính',land_group)
-terrain.span(((-120,159),(-44,103),(-.25,-.061)),turf)
+terrain.span(((-120,159),(-72,103),(-.25,-.061)),turf)
 terrain.finish(noShadow=True)
 
 left_approach=[(-59.35+15.55*t*t*(2-t),22.5-40.15*t) for t in (i/36 for i in range(37))]
 road=Mesh('Đường Võ Văn Ngân và các nhánh nội bộ',land_group)
 for x0,x1,y0,y1 in [
-    (-110,-70.52,-32,84),(-70.52,-64.3,16.3,35.8),(-64.3,-54.4,22.5,80.2),
+    (-110,159,-67,-43.0),(-47.37,-40.48,-43.0,-35.8),(-64.3,-54.4,22.5,80.2),
     (54.4,64.3,-13.0,80.2),(-52.2,147.5,-22.4,-13.0),(-64.3,131.0,80.2,88.9),
-    (124.8,131.0,-13.0,80.2),(-49.0,-40.3,-33.5,-22.4),
+    (124.8,131.0,-13.0,80.2),(-49.0,-40.3,-35.8,-17.65),
     (-54.4,-9.0,28.35,35.46),(9.0,54.4,28.35,35.46),(-9.0,9.0,27.85,30.09),
 ]:
     road.span(((x0,x1),(y0,y1),(-.058,.001)),street)
@@ -331,10 +336,11 @@ road.finish(noShadow=True)
 paths=Mesh('Lối lát vàng, bó vỉa và sân kỷ niệm',land_group)
 # The open passages have flush paving; the sidewalk resumes beside the brickwork.
 for x0,x1,y0,y1 in [
-    (-75.0,-70.69,34.38,63.30),(-74.92,-70.69,-19.20,26.93),
-    (-70.92,-67.35,36.39,62.80),(-70.63,-63.0,17.95,22.05),
-    (-70.48,-64.31,11.0,16.3),(-75.0,-70.71,63.30,82.4),
-    (-75.0,-70.71,-34.5,-19.2),(-54.36,54.36,-12.95,-10.82),
+    (-110,-47.38,-43.0,-39.55),(-40.47,159,-43.0,-39.55),
+    (-51.99,-49.19,-39.55,-32.0),(-35.01,-31.07,-39.55,-32.0),
+    (-51.99,-49.01,-32.0,-22.4),(-40.29,-31.07,-32.0,-24.23),
+    (-76.1,-54.5,-35.8,-32.0),(-49.0,-40.3,-35.8,-35.5),
+    (-54.36,54.36,-12.95,-10.82),
     (-54.38,54.38,19.25,28.34),(-8.95,8.95,28.34,30.10),
     (-4.05,4.05,-10.81,19.25),(-54.38,-52.6,22.5,80.18),(52.6,54.38,-10.82,80.18),
     (-53.96,53.96,78.25,80.19),
@@ -387,10 +393,10 @@ for x in (-59.35,59.35):
             xx=x+(i-3.5)*1.06
             markings.box((xx,y,.013),(.57,2.65,.008),zebra)
 for i in range(7):
-    markings.box((-67.40,27.62+i*1.12,.010),(2.12,.56,.008),zebra)
-for y in (22.65,30.91,37.2):
-    markings.box((-63.75,y,.011),(2.98,.094,.009),zebra)
-for x,y in [(-61.45,35.80),(-76.2,30.1),(52.2,32.8),(35.5,-20.1)]:
+    markings.box((-48.3+i*1.12,-29.5,.010),(.56,2.12,.008),zebra)
+for x in range(-105,155,5):
+    markings.box((x,-55,.010),(2.2,.12,.008),asphalt_line)
+for x,y in [(-61.45,35.80),(-48.3,-32.8),(52.2,32.8),(35.5,-20.1)]:
     markings.box((x,y,.013),(.82,.82,.013),stone)
     for j in range(9):
         markings.box((x,y+(j-4)*.080,.022),(.65,.028,.011),frame)
@@ -401,6 +407,19 @@ for x in (-2.5,21.0,42.0):
     for i in range(4):
         markings.box((x+i*.34,-17.7,.015),(.105,7.55,.008),asphalt_line)
 markings.finish(noShadow=True)
+
+# Long low mint roof across the front road, visible in both aerial references.
+# Keep its open sides and the gate-to-garden connection unobstructed.
+front_shelter=Mesh('Mái nhà thấp dọc ranh trước khuôn viên',land_group)
+front_shelter.span(((6,122),(-38,-26),(-.06,.06)),cement)
+for x in range(6,123,8):
+    for y in (-37.7,-26.3):
+        front_shelter.box((x,y,2.05),(.17,.17,4.1),steel)
+        bounds(x-.12,x+.12,y-.12,y+.12)
+    front_shelter.tube([(x,-38,3.9),(x,-32,4.7),(x,-26,3.9)],.075,frame,6)
+for a,b,za,zb in [(-38.3,-32,3.92,4.72),(-32,-25.7,4.72,3.92)]:
+    front_shelter.sheet([(5.7,a,za),(122.3,a,za),(122.3,b,zb),(5.7,b,zb)],roof_mint)
+front_shelter.finish()
 
 pavement_letters=collection('Chữ sơn trên sân',land_group)
 def painted_text(words, position, width, height):
@@ -477,8 +496,40 @@ for a,b,count in front_ranges:
         for x in (a+.05,(a+b)/2,b-.05):
             curtain.box((x,48.255,48.40),(.053,.075,9.02),steel)
 curtain.finish()
-text('Chữ đỏ trên đỉnh tháp','ĐẠI HỌC SƯ PHẠM KỸ THUẬT',(0,48.00,53.33),
-     granite_rose,tower_front,bold,17.66,.94,depth=.065)
+# Rooftop lettering follows the user's current two-line reference. The sign
+# has its own emissive material; other red surfaces must not become luminous.
+sign_red = surface('Chữ nổi đỏ có LED trên đỉnh tháp', (.64,.012,.008), .34, emit=2.8)
+sign_red['nightLandmark'] = True
+sign_white = surface('Đèn rọi bảng tên trường', (1,.83,.64), .32, emit=3.2)
+sign_white['nightLandmark'] = True
+sign_logo = logo.copy()
+sign_logo.name = 'Phù hiệu chiếu sáng trên đỉnh tháp'
+sign_logo['nightLandmark'] = True
+logo_bsdf = sign_logo.node_tree.nodes.get('Principled BSDF')
+logo_image = next(n for n in sign_logo.node_tree.nodes if n.type == 'TEX_IMAGE')
+sign_logo.node_tree.links.new(logo_image.outputs['Color'], logo_bsdf.inputs['Emission Color'])
+logo_bsdf.inputs['Emission Strength'].default_value = .8
+for name, caption, z, width, height in (
+    ('Tên trường trên đỉnh tháp', 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT', 55.94, 19.2, 1.14),
+    ('Địa danh trên đỉnh tháp', 'THÀNH PHỐ HỒ CHÍ MINH', 54.53, 12.4, .99),
+):
+    label = text(name,caption,(1.55,48.00,z),sign_red,tower_front,serif,width,height,depth=.075)
+    label['landmarkText'] = caption
+sign_frame = Mesh('Khung thép và đèn rọi bảng tên trên mái',tower_front)
+for x in (-11.5,-8.4,-4.7,.1,4.9,9.8,11.5):
+    sign_frame.box((x,48.23,54.61),(.058,.08,3.12),frame)
+    sign_frame.tube([(x,48.23,55.6),(x,49.6,53.18)],.027,steel,6)
+for z in (53.73,55.17,56.63):
+    sign_frame.box((0,48.23,z),(23.1,.08,.055),frame)
+round_badge(sign_frame,-10.28,47.98,55.53,.91,sign_logo)
+text('Tên dưới phù hiệu mái','HCMUTE',(-10.28,47.94,54.22),paper,tower_front,bold,1.72,.30,depth=.018)
+for x in (-6.2,6.2):
+    sign_frame.tube([(x,48.45,53.18),(x,46.88,53.18)],.038,steel,8)
+    sign_frame.box((x,46.88,53.26),(1.05,.30,.16),frame)
+    sign_frame.box((x,46.88,53.35),(.91,.23,.025),sign_white)
+    empty('Đèn hắt bảng tên trường',physics,(x,46.88,53.42),
+          landmarkLight=95,landmarkTarget=[x,48.16,55.35],landmarkRange=9)
+sign_frame.finish()
 
 rear=Mesh('Mặt sau trắng, ô cửa nhỏ và lam dọc',tower_rear)
 side_glass=Mesh('Mảng xanh hai hông tháp',tower_rear)
@@ -1177,7 +1228,7 @@ plaques.finish()
 
 fittings=Mesh('Đèn đường, biển chỉ lối và băng ghế',street_group)
 for x,y,h,side in [
-    (-76.4,10.62,9.0,-1),(-76.4,52.4,9.5,1),(-68.1,36.6,5.85,1),(-65.7,29.3,5.63,-1),
+    (-60,-41.9,9.0,-1),(13,-41.9,9.5,1),(-50.5,-27.8,5.85,1),(-37.4,-27.8,5.63,-1),
     (-53.75,17.4,6.36,-1),(-56.0,44.0,6.55,1),(-54.1,72.2,5.9,1),
     (54.08,18.4,6.38,1),(54.1,51.0,6.45,1),(54.1,72.7,5.88,-1),
     (15.25,-12.24,6.10,1),(-17.15,-12.3,6.10,-1),(34.8,29.1,5.5,1),
@@ -1186,6 +1237,7 @@ for x,y,h,side in [
                   [.082,.061,.050,.035],steel,10)
     fittings.box((x+side*.95,y,h-.055),(.43,.16,.095),white_metal)
     fittings.box((x+side*.97,y,h-.089),(.27,.126,.046),warm_lamp)
+    empty('Đèn đường nội bộ',physics,(x+side*.97,y,h-.12),centralLight=95,centralRange=22)
     fittings.tube([(x,y,.025),(x,y,.27)],.122,frame,10)
     bounds(x-.086,x+.086,y-.086,y+.086)
 for x,y in [(-56.3,38),(-51.0,34.5),(-45,34.7),(-37.5,34.6),(-29.7,34.5),(-22.3,34.5)]:
@@ -1282,7 +1334,7 @@ for i,(x,y,angle) in enumerate([
     (-56.63,42.38,-math.pi/2),(-56.63,49.34,-math.pi/2),
     (-44.30,29.51,math.pi),(-36.84,29.52,math.pi),(-29.45,29.51,math.pi),
     (32.7,29.3,0),(39.60,29.33,0),(47.1,29.32,0),
-    (61.85,59.12,math.pi/2),(61.85,66.83,math.pi/2),(-74.98,6.02,math.pi/2)
+    (61.85,59.12,math.pi/2),(61.85,66.83,math.pi/2),(-65,-47,0)
 ]):
     car(x,y,angle,car_materials[i%4],i%3)
 
@@ -1312,9 +1364,9 @@ for i,(x,y) in enumerate([(66.8,-3.4),(65.7,25.3),(66.6,45.4),(66.7,63.9),
 fauna_floor.finish(noShadow=True)
 
 VIEWS={
-    'cong': ((-101.2,28.7,1.69),(-70.50,27.9,4.03),20),
-    'cong-xien': ((-96.8,42.60,1.85),(-69.3,37.4,3.89),18.7),
-    'cong-phai': ((-93.34,12.83,1.75),(-69.65,16.3,3.86),20),
+    'cong': ((-43.8,-58,1.69),(-40,-38,4.03),20),
+    'cong-xien': ((-58,-56,1.85),(-40,-38,3.89),18.7),
+    'cong-phai': ((-22,-56,1.75),(-40,-38,3.86),20),
     'toa-nha': ((0,-9.30,1.69),(0,48.19,19.7),18),
     'sanh': ((.81,48.20,FLOOR+1.69),(-1.85,58.04,FLOOR+1.48),14.5),
     'sanh-nhin-ra': ((.60,56.25,FLOOR+1.69),(-1.35,47.62,FLOOR+1.56),14.5),
@@ -1323,7 +1375,7 @@ VIEWS={
     'tren-cao': ((28,-109,162),(29,30,5),30),
     'mat-sau': ((0,174.0,70),(0,71.2,27.2),29),
 }
-walk_limits(physics,-103.5,146,-33,89.2)
+walk_limits(physics,-103.5,146,-65,89.2)
 for key in ('cong','toa-nha','sanh','hanh-chinh','san-bong'):
     eye,target,_=VIEWS[key]
     view_marker(physics,key,eye,target)
