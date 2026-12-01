@@ -18,7 +18,7 @@ def render_objects(group):
     if group.hide_render:
         return
     for obj in group.objects:
-        if obj.type in {'MESH', 'EMPTY'} and not obj.hide_render:
+        if obj.type in {'MESH', 'EMPTY'} and (not obj.hide_render or obj.get('ka_proxy_only')):
             yield obj
     for child in group.children:
         yield from render_objects(child)
@@ -33,7 +33,7 @@ def walk_proxy(group, obj, graph):
     x0, x1 = min(p.x for p in corners), max(p.x for p in corners)
     y0, y1 = min(p.y for p in corners), max(p.y for p in corners)
     top = max(p.z for p in corners)
-    props = ({'walkCollider': True} if surface == 'wall'
+    props = ({'walkCollider': True, 'wallBottom': min(p.z for p in corners), 'wallTop': top} if surface == 'wall'
              else {'floorStart': top, 'floorEnd': top, 'floorAxis': 'depth'})
     return empty('Walk · ' + obj.name, group, ((x0+x1)/2, (y0+y1)/2, 0),
                  ((x1-x0)/2, (y1-y0)/2, 1), **props)
@@ -57,6 +57,9 @@ def export():
             proxy = walk_proxy(stage.collection, obj, graph)
             if proxy:
                 proxies.append(proxy)
+        for obj in objects:
+            if obj.get('ka_proxy_only'):
+                stage.collection.objects.unlink(obj)
 
         # glTF cannot encode the procedural Noise ramps. Use the builder's base colours.
         materials = {slot.material for obj in objects for slot in obj.material_slots if slot.material}

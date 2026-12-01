@@ -29,12 +29,16 @@ async function start() {
   const controls = new PointerLockControls(camera, canvas);
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = Math.PI - 0.10;
-  const sun = illuminate(scene, renderer);
+  const night = canvas.dataset.lighting === 'night' ? await import('../khu-a/night.js') : null;
+  const sun = night ? setShadows(night.lightNight(scene)) : illuminate(scene, renderer);
+  const flashlight = night ? new (await import('../../src/player/flashlight.js')).Flashlight(camera) : null;
+  scene.add(camera);
   const model = await new GLTFLoader().loadAsync(canvas.dataset.model, (event) => {
     if (event.total > 0) enter.textContent = `Đang tải… ${Math.min(99, Math.round(100 * event.loaded / event.total))}%`;
   });
 
   const { colliders, floors, views, limits } = prepareCampus(scene, model.scene, renderer);
+  night?.detailNight(scene, model.scene);
   const sound = canvas.dataset.sound === 'khu-a'
     ? (await import('../khu-a/sound.js')).courtyardSound(camera, model.scene) : null;
   const keys = new Set();
@@ -46,19 +50,27 @@ async function start() {
   let lastShadowArea = '';
   let needsRender = true;
 
+  const layered = canvas.dataset.layeredFloors === 'true';
+  let footHeight = 0;
+
   function floorHeight(x, z) {
+    let highestReachable = 0;
     for (const floor of floors) {
       if (x < floor.minX || x > floor.maxX || z < floor.minZ || z > floor.maxZ) continue;
       const across = floor.axis === 'x';
       const distance = across ? x - floor.minX : floor.maxZ - z;
       const span = across ? floor.maxX - floor.minX : floor.maxZ - floor.minZ;
-      return THREE.MathUtils.lerp(floor.start, floor.end, distance / span);
+      const height = THREE.MathUtils.lerp(floor.start, floor.end, distance / span);
+      if (!layered) return height;
+      if (height <= footHeight + .28) highestReachable = Math.max(highestReachable, height);
     }
-    return 0;
+    return highestReachable;
   }
 
   function blocked(x, z) {
+    if (layered && footHeight - floorHeight(x, z) > .30) return true;
     return colliders.some((area) => {
+      if (layered && (footHeight >= area.top || footHeight + eyeHeight < area.bottom)) return false;
       const dx = x - THREE.MathUtils.clamp(x, area.minX, area.maxX);
       const dz = z - THREE.MathUtils.clamp(z, area.minZ, area.maxZ);
       return dx * dx + dz * dz < radius * radius;
@@ -81,6 +93,7 @@ async function start() {
     const view = views.get(viewKey);
     if (!view) return;
     camera.position.copy(view.position);
+    footHeight = camera.position.y - eyeHeight;
     camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
     for (const button of viewpointButtons) button.setAttribute('aria-pressed', String(button.dataset.view === viewKey));
     updateShadow();
@@ -101,7 +114,13 @@ async function start() {
   window.addEventListener('blur', () => keys.clear());
   window.addEventListener('keydown', (event) => {
     if (controls.isLocked && event.code === 'Escape') controls.unlock();
-    if (!controls.isLocked || !movementKeys.has(event.code)) return;
+    if (!controls.isLocked) return;
+    if (flashlight && event.code === 'KeyF' && !event.repeat) {
+      flashlight.toggle();
+      renderer.shadowMap.needsUpdate = true;
+      needsRender = true;
+    }
+    if (!movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
   });
@@ -151,20 +170,36 @@ async function start() {
       if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
       const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
       move.normalize().multiplyScalar(dt * (running ? 7.7 : 4.5));
-      const nextX = THREE.MathUtils.clamp(camera.position.x + move.x, limits.minX, limits.maxX);
-      const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z, limits.minZ, limits.maxZ);
-      if (!blocked(nextX, camera.position.z)) camera.position.x = nextX;
-      if (!blocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+      // A sprint frame can cover two risers. Resolve one tread at a time.
+      const substeps = layered ? Math.max(1, Math.ceil(move.length() / .15)) : 1;
+      for (let step = 0; step < substeps; step++) {
+        const nextX = THREE.MathUtils.clamp(camera.position.x + move.x / substeps, limits.minX, limits.maxX);
+        const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z / substeps, limits.minZ, limits.maxZ);
+        if (!blocked(nextX, camera.position.z)) camera.position.x = nextX;
+        if (!blocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+        if (layered) footHeight = floorHeight(camera.position.x, camera.position.z);
+      }
       sound?.move(camera.position);
       updateShadow();
       needsRender = true;
     }
     if (controls.isLocked) {
-      const target = eyeHeight + floorHeight(camera.position.x, camera.position.z);
+      footHeight = floorHeight(camera.position.x, camera.position.z);
+      const target = eyeHeight + footHeight;
       if (Math.abs(camera.position.y - target) > .001) {
         camera.position.y = THREE.MathUtils.damp(camera.position.y, target, 15, dt);
         needsRender = true;
       }
+    }
+    if (controls.isLocked && flashlight?.on) {
+      const previous = flashlight.spot.intensity;
+      camera.updateMatrixWorld();
+      flashlight.update(dt);
+      if (flashlight.spot.shadow.needsUpdate) {
+        renderer.shadowMap.needsUpdate = true;
+        needsRender = true;
+      }
+      if (flashlight.spot.intensity !== previous) needsRender = true;
     }
     if (needsRender) {
       renderer.render(scene, camera);
@@ -198,6 +233,11 @@ function illuminate(scene, renderer) {
 
   scene.add(new THREE.HemisphereLight(0xdcebff, 0x858069, 1.06));
   const sun = new THREE.DirectionalLight(0xffeed9, 2.25);
+  scene.add(sun, sun.target);
+  return setShadows(sun);
+}
+
+function setShadows(sun) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -55;
@@ -209,7 +249,6 @@ function illuminate(scene, renderer) {
   sun.shadow.normalBias = .056;
   sun.shadow.bias = -.00012;
   sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun, sun.target);
   return sun;
 }
 
@@ -250,7 +289,7 @@ function prepareCampus(scene, root, renderer) {
         maxZ: position.z + scale.z,
       };
       if (data.walkLimits) limits = area;
-      else if (data.walkCollider) colliders.push(area);
+      else if (data.walkCollider) colliders.push({ ...area, bottom: data.wallBottom, top: data.wallTop });
       else floors.push({ ...area, start: data.floorStart, end: data.floorEnd, axis: data.floorAxis });
     }
     if (data.centralLight) {

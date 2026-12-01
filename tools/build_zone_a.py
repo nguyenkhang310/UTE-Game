@@ -5,9 +5,8 @@ import random
 import sys
 from pathlib import Path
 
-import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 # A text opened in Blender may have a path relative to the saved .blend.
@@ -27,10 +26,50 @@ MAIN_LENGTH = 60.0
 WING_WIDTH = 8.5
 END_WIDTH = 7.0
 FLOOR_HEIGHT = 3.15
+CONNECTOR_SECOND_FLOOR = FLOOR_HEIGHT + .30
+V_STAIR_HALF_WIDTH = .70
 FLOORS = 3
 ROOF_RISE = 1.05
 SEED = 124
 OWNER = "ute_zone_a_demo"
+
+
+# Reuse the packed textures and a small selection of tree meshes from the campus library.
+SURFACES = {
+    "grass": "Cỏ sân vườn",
+    "paving": "Gạch vỉa hè hoa văn",
+    "paint": "Sơn kem có vệt mưa",
+    "concrete": "Bê tông hành lang",
+    "brick": "Gạch đất nung xây so le",
+    "tile": "Gạch men mờ ô vuông hành lang",
+    "stone": "Đá rửa và bậc tam cấp",
+}
+BENCH_SOURCE = "Ghế đá sát lối bê tông 1"
+TREE_SOURCES = ((6, -31.61, -10.81, 4.50), (12, -.10, -5.51, 4.36),
+                (14, -2.95, -18.88, 4.46), (15, -6.65, 24.13, 4.50))
+
+
+def campus_library():
+    tree_names = [f"Cây cao {number:02} | {part}" for number, *_ in TREE_SOURCES
+                  for part in ("thân và cành", "tán lá")]
+    with bpy.data.libraries.load(str(Path(tools_dir).parent / "khu-b-mo-rong.blend")) as (source, assets):
+        assets.meshes = [*tree_names, BENCH_SOURCE]
+        assets.materials = list(SURFACES.values())
+    surfaces = dict(zip(SURFACES, assets.materials))
+    paired_trees = list(zip(assets.meshes[0:-1:2], assets.meshes[1:-1:2]))
+    for source, (trunk, leaves) in zip(TREE_SOURCES, paired_trees):
+        _, x, y, _ = source
+        for data in (trunk, leaves):
+            data.transform(Matrix.Translation((-x, -y, 0)))
+            data.update()
+            for mat in data.materials:
+                mat[OWNER] = True
+    for mat in surfaces.values():
+        mat[OWNER] = True
+    bench = assets.meshes[-1]
+    bench.transform(Matrix.Rotation(-math.pi/2, 4, 'Z') @ Matrix.Translation((10.13, 19.76, 0)))
+    bench.update()
+    return surfaces, paired_trees, bench
 
 
 def remove_previous_build(scene):
@@ -50,12 +89,18 @@ def remove_previous_build(scene):
             if not obj.users_collection:
                 bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.batch_remove(ids=[data for data in data_blocks if data.users == 0])
-        bpy.data.batch_remove(ids=[mat for mat in materials if mat.users == 0])
+        retired_materials = {mat for mat in materials if mat.users == 0}
+        retired_images = {node.image for mat in retired_materials if mat.node_tree
+                          for node in mat.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}
+        bpy.data.batch_remove(ids=retired_materials)
+        bpy.data.batch_remove(ids=[image for image in retired_images if image.users == 0])
 
 
-def material(name, color, other=None, scale=4.0, roughness=0.78):
+def material(name, color, other=None, scale=4.0, roughness=0.78, *, weather=False):
     mat = bpy.data.materials.new("Khu A · " + name)
     mat[OWNER] = True
+    if weather:
+        mat["zoneWeather"] = True
     mat.diffuse_color = (*color, 1.0)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -83,7 +128,18 @@ def mesh(group, name, vertices, faces, mat):
     data = bpy.data.meshes.new(name)
     data.from_pydata(vertices, [], faces)
     data.update()
-    data.materials.append(mat)
+    if mat is not None:
+        data.materials.append(mat)
+    if mat is not None and (metres := mat.get("uv_metres")):
+        uv = data.uv_layers.new(name="UVMap")
+        for face in data.polygons:
+            normal = face.normal
+            axis = max(range(3), key=lambda i: abs(normal[i]))
+            horizontal = 1 if axis == 0 else 0
+            vertical = 1 if axis == 2 else 2
+            for index in face.loop_indices:
+                co = data.vertices[data.loops[index].vertex_index].co
+                uv.uv[index].vector = (co[horizontal] / metres, co[vertical] / metres)
     obj = bpy.data.objects.new(name, data)
     group.objects.link(obj)
     return obj
@@ -161,7 +217,279 @@ def hip_roof(group, name, x, y, width, length, eave, rise, mat):
     return mesh(group, name, corners + ridge, faces, mat)
 
 
-def long_building(zones, shared, palette):
+def cuboids(group, name, parts, mat):
+    """Batch repeated rectangular parts of one fixture into a single mesh."""
+    vertices, faces = [], []
+    for x, y, z, w, d, h in parts:
+        start = len(vertices)
+        vertices.extend(rectangle(x, y, w, d, z) + rectangle(x, y, w, d, z + h))
+        for face in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4),
+                     (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            faces.append(tuple(start + i for i in face))
+    return mesh(group, name, vertices, faces, mat)
+
+
+def gallery_stairs(group, concrete, frame, tile, brick):
+    stone = material("Đá bậc thang xám đậm", (.11,.12,.12))
+    steel = material("Thép thang ngoài", (.53,.56,.55))
+    rail = material("Tay vịn đỏ nâu", (.34,.09,.06))
+    mid = CONNECTOR_SECOND_FLOOR + .14
+
+    def slab(name, x, y, w, d, height, mat):
+        obj = box(group,name,x,y,height-.14,w,d,.14,mat)
+        obj["ka_walk"] = "floor"
+        return obj
+
+    def flight(name, start, end, y, width, low, high, count, mat, handrail):
+        run = (end-start)/count
+        rise = (high-low)/count
+        for i in range(count):
+            x = start+(i+.5)*run
+            z = low+(i+1)*rise
+            slab(name,x,y,abs(run)+.001,width,z,mat)  # Overlap tread bounds across glTF float rounding.
+            for side in (-1,1):
+                edge = y+side*(width/2-.035)
+                box(group,"Song thang",x,edge,z,.045,.045,.86,steel)
+        # Sloping rails follow the pitch of each flight.
+        for side in (-1,1):
+            edge = y+side*(width/2-.035)
+            verts = [(x,edge+dy,z+.88+dz) for x,z in ((start,low),(end,high))
+                     for dy,dz in ((-.045,0),(.045,0),(.045,.065),(-.045,.065))]
+            mesh(group,"Tay vịn "+name,verts,[(0,3,2,1),(4,5,6,7),(0,1,5,4),
+                 (1,2,6,5),(2,3,7,6),(3,0,4,7)],handrail)
+
+    landing = (.22 + mid) / 2
+    for side in (-1, 1):
+        slab("Chiếu nghỉ thang đá",side*14.25,3.50,1.50,3.60,landing,stone)
+        flight("Vế đá dưới",side*10.5,side*13.5,2.60,1.80,.22,landing,9,stone,rail)
+        flight("Vế đá trên",side*13.5,side*10.5,4.40,1.80,landing,mid,9,stone,rail)
+    slab("Sàn sảnh tầng 2",0,3.50,21,7,mid,tile)
+    top = 2 * FLOOR_HEIGHT + .14
+    turn_height = (mid + top) / 2
+    pale_stone = material("Đá kem cầu thang chữ V", (.78,.72,.60))
+    glass = material("Kính lan can thang chữ V", (.66,.83,.81), roughness=.18)
+    glass.diffuse_color = (.66,.83,.81,.24)
+    glass.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .24
+
+    def glass_guard(start, end, *, posts=True):
+        x0,y0,z0 = start
+        x1,y1,z1 = end
+        if posts:
+            for x,y,z in (start, end):
+                box(group,"Trụ inox lan can kính",x,y,z,.048,.048,.99,steel)
+        # Panels and cap follow the pitch between successive posts.
+        length = math.hypot(x1-x0,y1-y0)
+        nx, ny = (y0-y1)/length, (x1-x0)/length
+        for name, mat, bottom, height, radius in (
+                ("Tấm kính lan can",glass,.16,.79,.008),
+                ("Tay vịn inox",steel,.95,.06,.035)):
+            vertices = [(x+nx*r,y+ny*r,z+bottom+h) for x,y,z in (start,end)
+                        for r,h in ((-radius,0),(radius,0),(radius,height),(-radius,height))]
+            guard = mesh(group,name,vertices,[(0,3,2,1),(4,5,6,7),(0,1,5,4),
+                       (1,2,6,5),(2,3,7,6),(3,0,4,7)],mat)
+            if mat == glass:
+                guard["ka_walk"] = "wall"
+
+    canopy = material("Vòm kính thang chữ V", (.64,.84,.81), roughness=.20)
+    canopy.diffuse_color = (.64,.84,.81,.35)
+    canopy.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .35
+    w = V_STAIR_HALF_WIDTH
+    for side in (-1,1):
+        # Both ends meet the gallery. The common landing projects into KA-05 (-Y).
+        slab("Chiếu nghỉ chữ V",side*9.8,-5.65,4*w,1.3,turn_height,pale_stone)
+        glass_guard((side*(9.8-2*w),-6.28,turn_height),(side*(9.8+2*w),-6.28,turn_height))
+        for x in (9.8-2*w,9.8+2*w):
+            glass_guard((side*x,-5,turn_height),(side*x,-6.28,turn_height))
+
+        for door, tip, entry_height in ((6.3,9.8-w,mid),(13.3,9.8+w,top)):
+            slab("Chiếu tới thang chữ V",side*door,-.50,2*w,1,entry_height,pale_stone)
+            for edge in (-w,w):
+                x = side*door + edge
+                glass_guard((x,0,entry_height),(x,-1,entry_height))
+            def point(t):
+                return Vector((side*(door+(tip-door)*t), -1-4*t,
+                               entry_height+(turn_height-entry_height)*t))
+            count = 9
+            for i in range(count):
+                start, end = point(i/count), point((i+1)/count)
+                z = max(start.z,end.z)
+                depth = abs(start.z-end.z)+.14
+                vertices = [(pt.x+dx,pt.y+dy,height)
+                            for height in (z-depth,z)
+                            for pt,dx,dy in ((end,-w,-.001),(end,w,-.001),
+                                             (start,w,.001),(start,-w,.001))]
+                tread = mesh(group,"Bậc đá thang chữ V",vertices,
+                             [(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),
+                              (2,3,7,6),(3,0,4,7)],pale_stone)
+                tread["ka_walk"] = "floor"
+            for edge in (-w+.03,w-.03):
+                offset = Vector((edge,0,0))
+                for i in range(count):
+                    # Short collision bounds follow the diagonal without blocking the narrow aisle.
+                    middle = point((i+.5)/count)+offset
+                    glass_guard(point(i/count)+offset,middle,posts=False)
+                    glass_guard(middle,point((i+1)/count)+offset,posts=False)
+                for i in (0,3,6,9):
+                    x,y,z = point(i/count)+offset
+                    box(group,"Trụ inox lan can kính",x,y,z,.048,.048,.99,steel)
+            # Arched glass panels and narrow steel ribs span each diagonal run.
+            vertices, faces = [], []
+            for section in range(5):
+                x,y,z = point(section/4)
+                for edge in (-w-.03,w+.03):
+                    box(group,"Trụ vòm kính",x+edge,y,z,.045,.045,2.18,steel)
+                arc = [(x+(2*w+.1)*(j/10-.5), y, z+2.18+.33*math.sin(j*math.pi/10))
+                       for j in range(11)]
+                vertices.extend(arc)
+                for j in range(10):
+                    if section:
+                        i = section*11+j
+                        faces.append((i-11,i,i+1,i-10))
+                rib = [(px,py+dy,pz+.009) for dy in (-.025,.025) for px,py,pz in arc]
+                mesh(group,"Sườn cong vòm kính",rib,
+                     [(j,j+11,j+12,j+1) for j in range(10)],steel)
+            mesh(group,"Vòm kính theo vế thang",vertices,faces,canopy)
+    back = box(group,"Tường gạch cạnh sảnh tầng 2",-7.7,6.88,mid,5.5,.18,2*FLOOR_HEIGHT-mid,brick)
+    back["ka_walk"] = "wall"
+    for i in range(3):
+        box(group,"Thùng phân loại",-9+i*.64,6.42,mid,.61,.48,.83,frame)["ka_walk"]="wall"
+        box(group,"Mặt thùng phân loại",-9+i*.64,6.16,mid+.12,.48,.03,.53,concrete)
+    for y in (.12,6.88):
+        spans = [(-10.5,-6.3-w),(-6.3+w,6.3-w),(6.3+w,10.5)] if y < 1 else [(-10.5,10.5)]
+        for left,right in spans:
+            box(group,"Lan can sảnh tầng 2",(left+right)/2,y,mid+.92,right-left,.075,.08,steel)["ka_walk"]="wall"
+            cuboids(group,"Song sảnh tầng 2",[(i*.42,y,mid,.035,.04,.94)
+                    for i in range(-25,36) if left < i*.42 < right],steel)
+    foliage = material("Lá cây chậu sảnh", (.13,.32,.10))
+    for x in (-1.9,9.5):
+        disc(group,"Chậu cây sảnh tầng 2",x,5.8,mid,.29,.44,concrete)["ka_walk"]="wall"
+        for n in range(9):
+            angle=n*math.tau/9
+            dx,dy=math.cos(angle),math.sin(angle)
+            mesh(group,"Lá chậu sảnh",[(x,5.8,mid+.40),
+                 (x+.22*dx-.09*dy,5.8+.22*dy+.09*dx,mid+.81),
+                 (x+.46*dx,5.8+.46*dy,mid+.91+(n%3)*.13),
+                 (x+.22*dx+.09*dy,5.8+.22*dy-.09*dx,mid+.81)],[(0,1,2,3)],foliage)
+    for x in (-7,0,7):
+        box(group,"Trụ sảnh tầng 2",x,6.68,mid,.30,.30,2*FLOOR_HEIGHT-mid,concrete)["ka_walk"]="wall"
+
+
+def study_gallery(group, concrete, metal, tile):
+    wood = material("Gỗ bàn hành lang", (.49, .22, .065))
+    soffit = material("Trần mái có sọc", (.32, .34, .32))
+    for level, z in (("Tầng trệt", .08), ("Tầng 2", CONNECTOR_SECOND_FLOOR), ("Tầng 3", 2 * FLOOR_HEIGHT)):
+        ground = level == "Tầng trệt"
+        if level != "Tầng 2":
+            box(group,level+" · sàn lát",0,3.5,z,MAIN_WIDTH,END_WIDTH,.14,tile)["ka_walk"] = "floor"
+        width, length = (1.02, 2.4) if ground else (.78, 1.8)
+        stations = (-12,-8,-4,4,8,12) if level == "Tầng 3" else (-8,-4,4,8)
+        for x in stations:
+            for y in (1.65, 5.35):
+                if level == "Tầng 2" and x == -8 and y > 5:
+                    continue  # Leave the recycling bins and stair landing accessible.
+                tabletop = box(group, level + " · mặt bàn gỗ", x,y,z+.87,width,length,.07,wood)
+                tabletop["ka_walk"] = "wall"
+                if level == "Tầng trệt":
+                    benches = cuboids(group, "Ghế băng tầng trệt",
+                        [(x+dx,y,z+.55,.36,length,.07) for dx in (-.81,.81)],wood)
+                    benches["ka_walk"] = "wall"
+                    cuboids(group, "Chân ghế băng",
+                        [(x+dx,y+dy,z+.14,.10,.09,.41)
+                         for dx in (-.81,.81) for dy in (-.96,.96)], metal)
+                else:
+                    box(group, level + " · vách gỗ bàn học",x,y,z+.94,.06,1.8,.59,wood)
+                    for chair_x in (x-.65,x+.65):
+                        back = -.19 if chair_x < x else .19
+                        for chair_y in (y-.44,y+.44):
+                            cuboids(group, level + " · ghế rời",
+                                [(chair_x,chair_y,z+.55,.39,.40,.05),
+                                 (chair_x+back,chair_y,z+.60,.045,.40,.34)] +
+                                [(chair_x+dx,chair_y+dy,z+.14,.035,.035,.41)
+                                 for dx in (-.16,.16) for dy in (-.16,.16)],metal)
+                cuboids(group, level + " · chân bàn",
+                    [(x+dx,y+dy,z+.14,.055,.055,.73)
+                     for dx in (-width*.38,width*.38) for dy in (-length*.43,length*.43)],metal)
+
+    top = 2 * FLOOR_HEIGHT + .14
+    for y in (.18, END_WIDTH-.18):
+        spans = [(-15,-13.3-V_STAIR_HALF_WIDTH),(-13.3+V_STAIR_HALF_WIDTH,13.3-V_STAIR_HALF_WIDTH),(13.3+V_STAIR_HALF_WIDTH,15)] if y < 1 else [(-15,15)]
+        for left,right in spans:
+            x = (left+right)/2
+            box(group,"Chân lan can tầng 3",x,y,top,right-left,.18,.32,concrete)
+            box(group,"Tay vịn tầng 3",x,y,top+1,right-left,.07,.07,metal)["ka_walk"]="wall"
+            cuboids(group,"Song đứng tầng 3",[(i*.38,y,top+.32,.035,.04,.68)
+                    for i in range(-39,40) if left < i*.38 < right],metal)
+        for x in (-14,-7,0,7,14):
+            box(group, "Trụ đỡ mái tầng 3", x, y, top, .28, .28, 3.10, concrete)
+    ceiling = top+3.04
+    box(group, "Trần dưới mái KA-06", 0, 3.5, ceiling, MAIN_WIDTH, END_WIDTH, .12, soffit)
+    cuboids(group, "Gân trần mái KA-06", [(0,i*.15,ceiling-.025,MAIN_WIDTH,.025,.025)
+                                         for i in range(1,47)], metal)
+    for x in (-14,-7,0,7,14):
+        box(group, "Dầm đỡ mái tầng 3", x, 3.5, ceiling-.17, .22, END_WIDTH, .17, concrete)
+
+
+def sample_classroom(group, concrete, frame):
+    # Provisional location at the front of the left wing, with a gallery entrance.
+    blue = material("Ghế học nhựa xanh", (.025,.24,.55))
+    board = material("Bảng lớp xanh", (.032,.12,.083))
+    screen = material("Màn hình lớp", (.035,.037,.04))
+    brick = material("Gạch đỏ cam hành lang", (.50,.21,.12))
+    def partition(name, x, y, w, d):
+        obj = box(group, name, x,y,.22,w,d,3.10,concrete)
+        obj["ka_walk"] = "wall"
+    for y in (7.10,16.90):
+        partition("Tường đầu lớp mẫu", -11.68,y,6.65,.20)
+    sill = box(group,"Bệ cửa sổ lớp mẫu",-14.90,12,.22,.20,10,1.00,concrete)
+    sill["ka_walk"] = "wall"
+    box(group,"Lanh tô cửa sổ lớp mẫu",-14.90,12,2.72,.20,10,.45,concrete)
+    for y, width in ((7.38,.74),(10.5,.54),(13.5,.54),(16.62,.74)):
+        box(group,"Trụ giữa cửa sổ lớp mẫu",-14.90,y,1.22,.20,width,1.50,concrete)
+    partition("Vách lớp cạnh hành lang",-8.45,11.12,.20,8.24)
+    # Door opening at y=15.24..16.8. Brick veneer faces the gallery.
+    cuboids(group, "Gạch ốp hành lang lớp mẫu",
+        [(-8.34,7.25+i*.48+(row%2)*.22,.24+row*.16,.035,.46,.145)
+         for row in range(7) for i in range(16)], brick)
+    for y in (9,12,15):
+        cuboids(group, "Khung cửa sổ lớp mẫu",
+                [(-14.90,y+dy,1.22,.09,.06,1.50) for dy in (-1.23,0,1.23)] +
+                [(-14.90,y,z,.09,2.46,.06) for z in (1.22,2.66)],frame)
+    box(group,"Bảng xanh đầu lớp",-11.67,7.24,1.16,5,.08,1.17,board)
+    box(group,"Màn hình giữa bảng",-11.67,7.31,1.15,1.78,.09,1.20,screen)
+    clock = disc(group,"Đồng hồ lớp",0,0,0,.19,.035,concrete)
+    clock.rotation_euler.x = math.pi/2
+    clock.location = (-11.67,7.31,2.72)
+    for x in (-13.32,-10.47):
+        for y in (9.25,11.10,12.95,14.80):
+            desk = box(group,"Bàn đôi lớp mẫu",x,y,.94,1.82,.64,.065,concrete)
+            desk["ka_walk"] = "wall"
+            cuboids(group,"Khung bàn học",[(x+dx,y+dy,.22,.05,.05,.72)
+                    for dx in (-.78,.78) for dy in (-.23,.23)],frame)
+            for dx in (-.46,.46):
+                seat = cuboids(group,"Ghế học xanh",[(x+dx,y+.57,.65,.41,.42,.06),
+                               (x+dx,y+.77,.68,.41,.05,.38)],blue)
+                seat["ka_walk"] = "wall"
+                cuboids(group,"Chân ghế học",[(x+dx+leg,y+.58,.22,.04,.05,.43)
+                        for leg in (-.17,.17)],frame)
+    lamp = material("Đèn lớp học", (.9,.92,.89))
+    shader = lamp.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Emission Color"].default_value = (.97,.98,1,1)
+    shader.inputs["Emission Strength"].default_value = 8
+    cuboids(group,"Đèn trần lớp mẫu",[(x,y,3.11,.25,1.1,.05)
+            for x in (-13.2,-10.1) for y in (9.5,12,14.5)],lamp)
+
+
+def classroom_window_parts(parts, sills, face_x, y, z, width):
+    for edge in (-width/2, width/2):
+        parts.append((face_x, y + edge, z-.035, .115, .065, 1.24))
+    for height in (z-.035, z+.86, z+1.15):
+        parts.append((face_x, y, height, .122, width+.07, .048))
+    for offset in (-width/4, 0, width/4):
+        parts.append((face_x, y+offset, z, .111, .045, 1.15))
+    sills.append((face_x, y, z-.102, .32, width+.24, .095))
+
+
+def long_building(zones, shared, palette, brick, tile):
     wall, concrete, glass, frame, roof, trim = palette
     eave = FLOORS * FLOOR_HEIGHT + 0.25
     outer_x = MAIN_WIDTH / 2
@@ -172,8 +500,17 @@ def long_building(zones, shared, palette):
         # The classroom walls sit behind the courtyard-facing galleries.
         wall_width = WING_WIDTH - 1.85
         center_x = side * (outer_x - wall_width / 2)
-        box(group, "Dãy lớp học", center_x, MAIN_LENGTH / 2, 0.18,
-            wall_width, middle_length, eave - 0.18, wall)
+        if side < 0:
+            box(group, "Dãy lớp học", center_x, MAIN_LENGTH / 2 + 5, .18,
+                wall_width, middle_length - 10, eave - .18, wall)
+            box(group, "Tầng trên lớp mẫu", center_x, END_WIDTH + 5, FLOOR_HEIGHT + .18,
+                wall_width, 10, eave - FLOOR_HEIGHT - .18, wall)
+            sample_classroom(group, concrete, frame)
+        else:
+            box(group, "Dãy lớp học", center_x, MAIN_LENGTH / 2, .18,
+                wall_width, middle_length, eave - .18, wall)
+        window_frames, window_sills = [], []
+        inside_wall = side * (outer_x - wall_width)
         for floor in range(FLOORS):
             z = 0.18 + floor * FLOOR_HEIGHT
             box(group, "Sàn hành lang", side * (outer_x + inner_x) / 2, MAIN_LENGTH / 2,
@@ -183,14 +520,23 @@ def long_building(zones, shared, palette):
                     z + 0.08, 0.16, middle_length, 0.77, concrete)
                 box(group, "Tay vịn sân trong", side * inner_x, MAIN_LENGTH / 2,
                     z + 0.92, 0.11, middle_length, 0.075, frame)
+            start = 17 if side < 0 and floor == 0 else END_WIDTH
+            box(group, "Chân tường gạch hành lang", inside_wall, (MAIN_LENGTH-END_WIDTH+start)/2, z,
+                .085, MAIN_LENGTH-END_WIDTH-start, .89, brick)
             for bay in range(11):
                 y = END_WIDTH + (bay + 0.5) * middle_length / 11
-                box(group, "Kính lớp học", side * (outer_x + 0.015), y, z + 1.0,
-                    0.06, 2.72, 1.16, glass)
-                box(group, "Đố kính", side * (outer_x + 0.052), y, z + 1.0,
-                    0.09, 0.075, 1.16, frame)
-                box(group, "Cửa vào lớp", side * (outer_x - wall_width - 0.02), y, z + 0.04,
-                    0.07, 0.86, 2.05, frame)
+                if y < start:
+                    continue
+                box(group, "Kính lớp học", side * (outer_x + .030), y, z + 1.0,
+                    .064, 2.72, 1.16, glass)
+                classroom_window_parts(window_frames, window_sills, side*(outer_x+.083), y, z+1.0, 2.72)
+                box(group, "Cửa vào lớp", inside_wall - side*.043, y-.86, z+.04,
+                    .12, .88, 2.05, frame)
+                box(group, "Ô kính cạnh cửa lớp", inside_wall - side*.051, y+.63, z+1.0,
+                    .072, 1.70, 1.16, glass)
+                classroom_window_parts(window_frames, window_sills, inside_wall-side*.103, y+.63, z+1, 1.70)
+        cuboids(group, "Khung và đố cửa lớp học", window_frames, frame)
+        cuboids(group, "Bậu cửa lớp học", window_sills, concrete)
         for post in range(12):
             y = END_WIDTH + post * middle_length / 11
             box(group, "Cột hành lang", side * inner_x, y, 0.12,
@@ -198,15 +544,25 @@ def long_building(zones, shared, palette):
 
     for y in (END_WIDTH / 2, MAIN_LENGTH - END_WIDTH / 2):
         group = zones[6 if y < MAIN_LENGTH / 2 else 10]
-        connector = box(group, "Khối nối hai dãy", 0, y, FLOOR_HEIGHT, MAIN_WIDTH, END_WIDTH,
-            eave - FLOOR_HEIGHT, wall)
         if group == zones[6]:
-            source = empty("Bước chân trên hành lang", group, (-4, y, FLOOR_HEIGHT + 0.2), zoneSound="step")
-            source.parent = connector
+            gallery_stairs(group, concrete, frame, tile, brick)
+            study_gallery(group, concrete, frame, tile)
+            empty("Bước chân trên hành lang", group, (-4, y, CONNECTOR_SECOND_FLOOR + 0.2), zoneSound="step")
+            # The covered passage remains open from the fountain to the long court.
+            for beam_y in (0.24, END_WIDTH - 0.24):
+                box(group, "Dầm ngang trên lối xuyên sân", 0, beam_y, CONNECTOR_SECOND_FLOOR - .34,
+                    MAIN_WIDTH, .54, .34, concrete)
+            for x in (-8, -4, 4, 8):
+                box(group, "Dầm dọc trần lối xuyên sân", x, y, CONNECTOR_SECOND_FLOOR - .24,
+                    .38, END_WIDTH, .24, concrete)
+        else:
+            box(group,"Khối nối hai dãy",0,y,FLOOR_HEIGHT,MAIN_WIDTH,END_WIDTH,eave-FLOOR_HEIGHT,wall)
         for x in (-12, -8, -4, 4, 8, 12):
             for column_y in (y - END_WIDTH / 2 + 0.24, y + END_WIDTH / 2 - 0.24):
                 box(group, "Cột lối vào sân cây", x, column_y, 0.12,
-                    0.44, 0.44, FLOOR_HEIGHT, concrete)
+                    0.44, 0.44, CONNECTOR_SECOND_FLOOR if group == zones[6] else FLOOR_HEIGHT, concrete)
+        if group == zones[6]:
+            continue
         for floor in range(1, FLOORS):
             z = floor * FLOOR_HEIGHT
             for facade_y in (y - END_WIDTH / 2 - 0.025, y + END_WIDTH / 2 + 0.025):
@@ -237,12 +593,53 @@ def annex(group, name, x, y, width, length, height, palette, roof, rise):
         1.7, 0.12, 2.35, frame)
 
 
-def canopy(group, x, y, width, length, under, concrete, roof, trigger=False):
+def court_entrances(hall, faculty, concrete, glass, frame):
+    # The two entrances face the court from adjacent sides. Facade details
+    # are provisional until eye-level photographs are available.
+    for i in range(4):
+        x = -1 + (i - 1.5) * 1.38
+        box(hall, "Khung cửa sảnh hội trường", x, -17.00, .10, 1.38, .16, 2.84, frame)
+        box(hall, "Kính cửa sảnh hội trường", x, -16.90, .38, 1.22, .045, 2.36, glass)
+    box(hall, "Mái đón sảnh hội trường", -1, -16.46, 3.08, 8.0, 1.62, .24, concrete)
+    for x in (-4.62, 2.62):
+        box(hall, "Cột sảnh hội trường", x, -15.90, .10, .32, .32, 3.0, concrete)
+
+    for offset in (-.72, .72):
+        box(faculty, "Khung cửa văn phòng khoa", -13.94, -22 + offset, .10,
+            .18, 1.44, 2.58, frame)
+        box(faculty, "Kính cửa văn phòng khoa", -13.83, -22 + offset, .38,
+            .045, 1.26, 2.05, glass)
+    for y in (-23.6, -20.4, -16.4, -12.4, -8.4):
+        box(faculty, "Cửa sổ tầng trên phía hội trường", -13.96, y, 4.13,
+            .10, 2.45, 1.4, glass)
+        box(faculty, "Đố cửa sổ văn phòng", -13.89, y, 4.13, .08, .085, 1.4, frame)
+
+
+def fountain(group, stone, water, metal):
+    x, y = 0, -12.6
+    base = disc(group, "Bể đài phun nước", x, y, .267, 1.86, .32, stone)
+    base["ka_walk"] = "wall"
+    disc(group, "Mặt nước trong bể", x, y, .585, 1.69, .025, water)
+    # Annular coping leaves the water surface visible inside the rim.
+    count = 48
+    vertices = [(x + r * math.cos(i * math.tau / count),
+                 y + r * math.sin(i * math.tau / count), z)
+                for r, z in ((1.86, .587), (1.86, .72), (1.68, .72), (1.68, .587))
+                for i in range(count)]
+    faces = [(row * count + i, row * count + (i + 1) % count,
+              (row + 1) * count + (i + 1) % count, (row + 1) * count + i)
+             for row in range(3) for i in range(count)]
+    mesh(group, "Thành bể đá", vertices, faces, stone)
+    disc(group, "Chân vòi phun", x, y, .61, .28, .20, stone)
+    disc(group, "Đầu vòi phun", x, y, .81, .085, .16, metal)
+
+
+def canopy(group, x, y, width, length, under, concrete, roof, tile, trigger=False):
     for side in (-1, 1):
         for end in (-1, 1):
             box(group, "Cột mái che", x + side * (width / 2 - 0.30),
                 y + end * (length / 2 - 0.35), 0.10, 0.26, 0.26, under, concrete)
-    box(group, "Sàn lối có mái che", x, y, 0.047, width, length, 0.071, concrete)
+    box(group, "Sàn lối có mái che", x, y, 0.047, width, length, 0.071, tile)
     box(group, "Diềm mái che", x, y, under + 0.10, width + 0.36, length + 0.42, 0.15, roof)
     cover = hip_roof(group, "Mái che lối nối", x, y, width + 0.4, length + 0.46,
              under + 0.24, 0.42, roof)
@@ -254,21 +651,9 @@ def canopy(group, x, y, width, length, under, concrete, roof, trigger=False):
         zone.parent = cover
 
 
-def tree_mesh(mat):
-    data = bpy.data.meshes.new("Tán cây · " + mat.name)
-    with_mesh = bmesh.new()
-    try:
-        bmesh.ops.create_icosphere(with_mesh, subdivisions=2, radius=1.0)
-        with_mesh.to_mesh(data)
-    finally:
-        with_mesh.free()
-    data.materials.append(mat)
-    return data
-
-
-def plant_trees(zones, layouts, bark, greens):
+def plant_trees(zones, layouts, models):
     rng = random.Random(SEED)
-    crowns = [tree_mesh(color) for color in greens]
+    variants = random.Random(SEED + 1)
     for x, y, radius in layouts:
         if abs(x) < MAIN_WIDTH / 2 and y > 0:
             group = zones[8]
@@ -276,16 +661,48 @@ def plant_trees(zones, layouts, bark, greens):
             group = zones[5]
         else:
             group = zones[1]
-        trunk = radius * rng.uniform(0.90, 1.17)
-        disc(group, "Thân cây", x, y, 0.03, 0.105 * radius, trunk + radius * 0.45, bark, 8)
-        for dx, dy, dz, size in ((0, 0, .64, .90), (-.47, .19, .36, .72),
-                                  (.46, .22, .35, .66), (.10, -.47, .30, .70),
-                                  (-.18, .39, .68, .59)):
-            crown = bpy.data.objects.new("Tán cây", rng.choice(crowns))
-            group.objects.link(crown)
-            crown.location = (x + dx * radius, y + dy * radius, trunk + dz * radius)
-            crown.scale = (radius * size, radius * size * rng.uniform(.89, 1.16), radius * size * .94)
-            crown.rotation_euler.z = rng.uniform(0, math.tau)
+
+        # Match the footprint and ID of the original trunk for saved hand edits.
+        height = radius * rng.uniform(.90, 1.17) + radius * .45
+        proxy = disc(group, "Thân cây", x, y, .03, .105 * radius, height, None, 8)
+        proxy["ka_proxy_only"] = True
+        proxy.hide_render = True
+        proxy.hide_set(True)
+        for _ in range(5):
+            rng.randrange(4)
+            rng.uniform(.89, 1.16)
+            rng.uniform(0, math.tau)
+
+        model = variants.randrange(len(models))
+        scale = radius / TREE_SOURCES[model][3]
+        angle = variants.uniform(0, math.tau)
+        ground = .19 if group == zones[8] else .095
+        height_scale = scale * variants.uniform(.94, 1.04)
+        for name, data in zip(("Thân và cành gỗ", "Tán lá thật"), models[model]):
+            obj = bpy.data.objects.new(name, data)
+            group.objects.link(obj)
+            obj.location = (x, y, ground)
+            obj.rotation_euler.z = angle
+            obj.scale = (scale, scale, height_scale)
+
+
+def courtyard_details(garden, approach, bench, stone, metal):
+    # Benches sit inside the existing planted strip, leaving both walks clear.
+    for x, y in ((4.55,19.8),(-4.55,34.5),(4.55,47.1)):
+        obj = bpy.data.objects.new("Ghế đá cạnh sân cây", bench)
+        garden.objects.link(obj)
+        obj.location = (x,y,.197)
+        obj.rotation_euler.z = math.copysign(math.pi/2, x)
+
+    cuboids(garden, "Viền đá bồn cây", [
+        (-5.16,30,.080,.10,42,.118),(5.16,30,.080,.10,42,.118),
+        (0,9.05,.080,10.3,.10,.118),(0,50.95,.080,10.3,.10,.118)
+    ], stone)
+    iron = material("Gang đen thoát nước", (.026,.029,.029), roughness=.64)
+    for x in (-7.6,7.6):
+        box(approach,"Hốc thu nước mưa",x,-4.55,.119,.54,.39,.005,iron)
+        cuboids(approach,"Song thu nước mưa",[(x+i*.047,-4.55,.124,.021,.39,.008)
+                for i in range(-5,6)],metal)
 
 
 def camera(group, name, location, target, *, lens=32, ortho=None):
@@ -302,10 +719,56 @@ def camera(group, name, location, target, *, lens=32, ortho=None):
     return obj
 
 
+def night_fixtures(group, housing):
+    warm_lens = material("Đèn vàng hành lang", (.78, .45, .19))
+    cool_lens = material("Đèn huỳnh quang", (.51, .70, .63))
+    for lens in (warm_lens, cool_lens):
+        shader = lens.node_tree.nodes.get("Principled BSDF")
+        shader.inputs["Emission Color"].default_value = lens.diffuse_color
+        shader.inputs["Emission Strength"].default_value = 1.55
+
+    # Coordinates follow the soffits. Power and range in the markers are for the web renderer.
+    second = CONNECTOR_SECOND_FLOOR
+    for x, y, z, warm, power, distance in (
+        (11, -36, 4.70, True, 74, 12),
+        (7.6, -10.2, 3.52, False, 26, 10),
+        (-7.6, -8.3, 3.52, True, 70, 12),
+        (-5, 3.5, second-.02, True, 58, 11),
+        (6, 3.5, second-.02, False, 44, 11),
+        (-4.5, 3.5, 2*FLOOR_HEIGHT-.02, False, 53, 10),
+        (8.3, 3.5, 2*FLOOR_HEIGHT-.02, True, 55, 10),
+        (2, 3.5, 9.47, False, 57, 10),
+        (6.83, 20, FLOOR_HEIGHT-.02, True, 51, 10),
+        (-6.83, 26, FLOOR_HEIGHT-.02, False, 42, 10),
+        (6.83, 40, FLOOR_HEIGHT-.02, True, 64, 11),
+        (-11.65, 11.85, 3.16, False, 42, 8),
+    ):
+        name = "Đèn hành lang" if warm else "Đèn tuýp"
+        box(group, "Máng " + name, x, y, z-.07, 1.16, .20, .07, housing)
+        box(group, name, x, y, z-.087, 1.04, .126, .023, warm_lens if warm else cool_lens)
+        position = (x, y, z-.12)
+        empty(name + " · web", group, position, zoneLampColor=0xffbf7d if warm else 0xb9e4d7,
+              zoneLampPower=power, zoneLampRange=distance,
+              zoneLampShadow=y in (-10.2, 3.5) and z < 4)
+        data = bpy.data.lights.new(name, "SPOT")
+        data.energy = power * .95
+        data.color = (1, .67, .37) if warm else (.60, .86, .78)
+        data.spot_size = 2.24
+        data.spot_blend = .87
+        data.shadow_soft_size = .22
+        obj = bpy.data.objects.new(name, data)
+        group.objects.link(obj)
+        obj.location = position
+
+
 def set_preview(scene, group):
     target = Vector((0, 9, 0))
     overview = camera(group, "Khu A · Từ trên cao", (46, -91, 153), target, ortho=152)
     camera(group, "Khu A · Từ mặt đất", (11.25, -16.85, 1.75), (-3.5, -5.0, 3.5), lens=26)
+    camera(group, "KA-06 · Sảnh tầng 2", (-1, 4.3, CONNECTOR_SECOND_FLOOR+1.83), (-10, 3.5, CONNECTOR_SECOND_FLOOR+.95), lens=22)
+    camera(group, "KA-06 · Tầng 3", (-13.8, 3.45, 8.03), (9, 3.7, 7.85), lens=22)
+    camera(group, "KA-06 · Tầng trệt", (-6.2, 3.45, 1.90), (-13.2, 3.45, 1.55), lens=22)
+    camera(group, "Phòng học mẫu", (-11.65, 16.52, 1.91), (-11.65, 7.1, 1.53), lens=19)
     scene.camera = overview
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 24
@@ -316,20 +779,34 @@ def set_preview(scene, group):
 
     world = scene.world
     if world is None or not world.get(OWNER) or world.users > 1:
-        world = bpy.data.worlds.new("Khu A · Trời ban ngày")
+        world = bpy.data.worlds.new("Khu A · Trời đêm")
         world[OWNER] = True
         scene.world = world
+    world.name = "Khu A · Trời đêm"
     world.use_nodes = True
-    background = world.node_tree.nodes.get("Background")
-    background.inputs["Color"].default_value = (0.69, 0.79, 0.92, 1.0)
-    background.inputs["Strength"].default_value = 0.43
-    sun_data = bpy.data.lights.new("Khu A · Nắng", "SUN")
-    sun_data.energy = 2.6
-    sun_data.angle = math.radians(7)
-    sun = bpy.data.objects.new(sun_data.name, sun_data)
-    group.objects.link(sun)
-    sun.location = (22, -34, 58)
-    sun.rotation_euler = (-sun.location).to_track_quat("-Z", "Y").to_euler()
+    nodes = world.node_tree.nodes
+    links = world.node_tree.links
+    nodes.clear()
+    ambient = nodes.new("ShaderNodeBackground")
+    ambient.inputs["Color"].default_value = (.29, .43, .64, 1)
+    ambient.inputs["Strength"].default_value = .24
+    sky = nodes.new("ShaderNodeBackground")
+    sky.inputs["Color"].default_value = (.006, .010, .018, 1)
+    ray = nodes.new("ShaderNodeLightPath")
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(ray.outputs["Is Camera Ray"], mix.inputs[0])
+    links.new(ambient.outputs[0], mix.inputs[1])
+    links.new(sky.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], nodes.new("ShaderNodeOutputWorld").inputs["Surface"])
+
+    moon_data = bpy.data.lights.new("Khu A · Ánh trăng", "SUN")
+    moon_data.energy = .65
+    moon_data.color = (.49, .66, 1)
+    moon_data.angle = math.radians(10)
+    moon = bpy.data.objects.new(moon_data.name, moon_data)
+    group.objects.link(moon)
+    moon.location = (-35, -25, 43)
+    moon.rotation_euler = (-moon.location).to_track_quat("-Z", "Y").to_euler()
 
     for screen in bpy.data.screens:
         for area in screen.areas:
@@ -378,8 +855,8 @@ def build():
     root = bpy.data.collections.new("Khu A · Demo ngoại cảnh")
     root[OWNER] = True
     scene.collection.children.link(root)
-    names = ("Đường và vòng ngoài", "Nhà mái sáng", "Nhà mái bạc đỏ", "Nhà mái đỏ",
-             "Sân nhỏ và mái che", "Khối nối trước", "Dãy lớp trái", "Sân cây dài",
+    names = ("Đường và vòng ngoài", "Hội trường lớn", "Khoa Thời trang và Du lịch", "Nhà mái đỏ",
+             "Sân nhỏ và đài phun nước", "Khối nối trước phía sân nhỏ", "Dãy lớp trái", "Sân cây dài",
              "Dãy lớp phải", "Khối nối sau")
     hand = next((c for c in scene.collection.children if c.get("ka_manual")), None)
     if hand is None:
@@ -389,26 +866,30 @@ def build():
     for code, name in enumerate(names, 1):
         key = f"KA-{code:02}"
         zones[code] = collection(f"{key} · {name}", root)
-        if not any(c.get("ka_zone") == key for c in hand.children):
-            collection(f"{key} · Tay · {name}", hand)["ka_zone"] = key
+        manual = next((c for c in hand.children if c.get("ka_zone") == key), None)
+        if manual is None:
+            manual = collection(f"{key} · Tay · {name}", hand)
+            manual["ka_zone"] = key
+        elif code in (2, 3, 5, 6):
+            manual.name = f"{key} · Tay · {name}"
     shared = collection("Khu A · Nền và mái chung", root)
-    preview = collection("Khu A · Camera và nắng", root)
+    preview = collection("Khu A · Camera và ánh trăng", root)
     markers = collection("Khu A · Mốc đi bộ", root)
     ground, court = zones[1], zones[5]
 
-    lawn = material("Cỏ", (.096, .16, .061), (.24, .33, .10), .30)
-    asphalt = material("Nhựa đường", (.067, .074, .080), (.14, .148, .15), 2.0)
-    paver = material("Lát sân", (.39, .37, .32), (.57, .54, .46), 2.8)
-    concrete = material("Sơn kem", (.78, .75, .63))
-    wall = material("Tường vàng nhạt", (.66, .65, .49), (.78, .75, .59), .52)
+    surfaces, tree_models, bench = campus_library()
+    lawn, paver = surfaces["grass"], surfaces["paving"]
+    concrete, wall = surfaces["paint"], surfaces["concrete"]
+    brick, tile, stone = surfaces["brick"], surfaces["tile"], surfaces["stone"]
+    asphalt = material("Nhựa đường", (.060, .066, .071), (.13, .14, .14), 2.0, .57, weather=True)
     glass = material("Kính xanh xám", (.087, .17, .20), roughness=.29)
     frame = material("Cửa và tay vịn", (.14, .25, .25))
-    turquoise = material("Tôn xanh nhạt", (.23, .55, .60), (.36, .70, .72), 1.6)
-    trim = material("Diềm tôn xanh", (.44, .68, .68))
+    turquoise = material("Tôn xanh nhạt", (.15, .29, .30), (.24, .39, .42), 1.6, .48, weather=True)
+    trim = material("Diềm tôn xanh", (.35, .49, .49))
     dark_red = material("Tôn đỏ cũ", (.22, .086, .061), (.38, .19, .13), .85)
     rusty = material("Tôn bạc loang đỏ", (.33, .14, .08), (.69, .66, .56), .90)
     pale = material("Tôn sáng", (.56, .68, .57), (.76, .81, .67), 1.45)
-    marker = material("Mốc tròn xanh lam", (.078, .38, .56), roughness=.35)
+    water = material("Nước trong sân nhỏ", (.025, .11, .115), (.045, .17, .18), 5, .17)
     solar = material("Pin mặt trời", (.038, .097, .18), roughness=.23)
 
     box(shared, "Nền khuôn viên", 0, 8, -0.24, 210, 210, .24, lawn)
@@ -423,7 +904,7 @@ def build():
     court_width = MAIN_WIDTH - 2 * WING_WIDTH
     box(zones[8], "Bồn cây dài trong khối A", 0, MAIN_LENGTH / 2, .073,
         court_width - 2.6, court_length - 4.0, .125, lawn)
-    long_building(zones, shared, (wall, concrete, glass, frame, turquoise, trim))
+    long_building(zones, shared, (wall, concrete, glass, frame, turquoise, trim), brick, tile)
 
     palette = (wall, concrete, glass, frame)
     annex(zones[3], "Dãy mái bạc đỏ", -24.0, -15.0, 20.0, 21.0, 6.45, palette, rusty, 2.9)
@@ -431,11 +912,19 @@ def build():
     annex(zones[4], "Cánh dãy mái đỏ", 30.9, -22.0, 11.4, 4.9, 6.38, palette, dark_red, .94)
     box(zones[3], "Thân tum mái bạc đỏ", -24.0, -15.0, 8.0, 6.7, 8.0, 1.59, trim)
     hip_roof(zones[3], "Tum mái bạc đỏ", -24.0, -15.0, 7.0, 8.3, 9.59, .83, rusty)
+    # The aerial views show broad silver sheets mixed with weathered red.
+    silver = material("Tôn bạc cũ", (.54, .53, .44), (.68, .67, .56), 1.4)
+    for obj in zones[3].objects:
+        if obj.name in ("Mái Dãy mái bạc đỏ", "Tum mái bạc đỏ"):
+            obj.data.materials.append(silver)
+            for face in obj.data.polygons:
+                face.material_index = int(face.index in (0, 1, 3))
     box(zones[4], "Thân tum mái đỏ", 25.6, -13.6, 8.2, 9.2, 4.8, 1.04, dark_red)
     hip_roof(zones[4], "Tum mái đỏ", 25.6, -13.6, 9.5, 5.1, 9.24, .68, dark_red)
     annex(zones[2], "Khối mái sáng", -1.0, -31.0, 23.0, 14.7, 7.04, palette, pale, 1.38)
     annex(zones[2], "Cánh khối mái sáng", -1.0, -31.0, 16.8, 20.4, 7.08, palette, pale, 1.32)
     annex(zones[2], "Sảnh thấp khối mái sáng", -1.0, -19.6, 12.1, 5.0, 5.65, palette, pale, .44)
+    court_entrances(zones[2], zones[3], concrete, glass, frame)
     for row in range(2):
         for i in range(8):
             box(zones[2], "Tấm pin trên mái sảnh", -5.15 + i * .99, -18.56 - row * 1.29,
@@ -444,16 +933,13 @@ def build():
     box(court, "Sân nhỏ ở chân khối A", 0, -12.2, .074, 11.2, 13.5, .038, lawn)
     disc(court, "Bệ tròn trong sân nhỏ", 0, -12.6, .113, 3.54, .12, concrete)
     disc(court, "Mặt lát quanh mốc tròn", 0, -12.6, .232, 3.21, .035, paver)
-    disc(court, "Mốc tròn giữa sân", 0, -12.6, .267, .65, .23, marker)
+    fountain(court, stone, water, frame)
     for x in (-7.6, 7.6):
-        canopy(court, x, -9.2, 4.0, 10.7, 3.45, concrete, turquoise, trigger=True)
-    canopy(court, -12.2, -22.0, 8.6, 4.5, 3.45, concrete, turquoise)
+        canopy(court, x, -9.2, 4.0, 10.7, 3.45, concrete, turquoise, tile, trigger=True)
+    canopy(court, -12.2, -22.0, 8.6, 4.5, 3.45, concrete, turquoise, tile)
     box(court, "Vườn nhỏ cạnh mái che", -12.1, -13.0, .074, 4.2, 10.4, .064, lawn)
     box(court, "Lối lát vào sân nhỏ", 10.25, -26, .075, 2.9, 30.6, .017, paver)
 
-    bark = material("Thân cây", (.18, .104, .051))
-    greens = [material(f"Tán cây {i}", color) for i, color in enumerate(
-        ((.068, .18, .045), (.11, .27, .053), (.17, .33, .065), (.23, .37, .078)), 1)]
     trees = [(-2.7, 13.0, 2.2), (1.8, 21, 2.55), (-2, 28, 2.1), (1.8, 35, 2.7),
              (-1.7, 43, 3.0), (1.3, 49, 2.45), (-3.55, -9.1, 1.72), (3.55, -16.6, 1.6),
              (-12.5, -14.8, 1.65), (-12.1, -9.7, 1.48), (-34, -32, 3.3), (30.5, -33, 2.9),
@@ -461,12 +947,18 @@ def build():
     for side in (-1, 1):
         for i, y in enumerate((2, 12, 22, 33, 44, 55, 63)):
             trees.append((side * (20.8 + (i % 3) * 1.55), y, 2.9 + (i % 4) * .38))
-    plant_trees(zones, trees, bark, greens)
+    plant_trees(zones, trees, tree_models)
+    courtyard_details(zones[8], court, bench, stone, frame)
     walk_limits(markers, -44, 44, -50, 65)
     view_marker(markers, "via-he", (12, -42.2, 1.763), (12, -16, 1.763))
     view_marker(markers, "san-nho", (7.6, -15.5, 1.76), (7.6, -4, 1.76))
+    view_marker(markers, "lop-mau", (-11.65, 16.52, 1.91), (-11.65, 7.1, 1.53))
+    view_marker(markers,"tret-06",(-9.7,2.6,1.91),(-13.5,2.6,2.25))
+    view_marker(markers,"tang-3-06",(-10,3.5,8.13),(9,3.5,7.95))
+    view_marker(markers,"tang-2-06",(-1,4.3,CONNECTOR_SECOND_FLOOR+1.83),(-10,3.5,CONNECTOR_SECOND_FLOOR+.95))
     view_marker(markers, "san-cay", (5.85, 17, 1.76), (0, 33, 2.1))
     empty("Nền âm sân nhỏ", court, (0, -12.6, 2.1), zoneSound="insects")
+    night_fixtures(collection("Khu A · Đèn đêm", root), frame)
     configure_walk_surfaces(root, hand)
     set_preview(scene, preview)
 

@@ -16,7 +16,13 @@ body { margin: 0; min-height: 100vh; }
   background: #759fb7 url("./preview-cong.jpg") center / cover;
 }
 .zone-e #scene { background-image: url("../khu-e/preview-khoa.jpg"); }
-.zone-a #scene { background-image: url("../khu-a/preview-tren-cao.jpg"); }
+.zone-a #scene { background: #0b0e14 url("../khu-a/preview-mat-dat.jpg") center / cover; }
+.zone-a .aim::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 48%, #03050966 100%);
+}
 .aim {
   position: fixed;
   left: 50%;
