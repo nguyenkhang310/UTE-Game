@@ -1,6 +1,6 @@
 # UTE Game
 
-Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu B là cảnh ban đêm có đèn pin, giọng thì thầm và tương tác ở miếu. Tòa nhà Trung tâm và Khu E cũng dùng trời đêm âm u, sương mù và đèn pin như Khu B. Khu A dùng cảnh ban ngày và có sự kiện âm thanh dưới mái che.
+Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu A, Khu B, Tòa nhà Trung tâm và Khu E dùng ánh sáng ban đêm và đèn pin. Khu B có giọng thì thầm và tương tác ở miếu. Khu A có sự kiện âm thanh dưới mái che.
 
 ## Chạy và tìm đúng bản đồ
 
@@ -9,13 +9,13 @@ Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu B l
 
 | Đường dẫn | Mã chạy | Tài nguyên chính |
 | --- | --- | --- |
-| `/` | `index.html`, `src/main.js`, `styles/main.css` | `assets/khu-b-courtyard.glb`, `mieu-tho-audio.wav` |
-| `/maps/index.html` | Trang chọn bản đồ và giao diện chung trong `maps/maps.css` | Ảnh xem trước từng map |
+| `/index.html` (Khu B) | `index.html`, `src/main.js`, `styles/main.css` | `assets/khu-b-courtyard.glb`, `mieu-tho-audio.wav` |
+| `/` → `/maps/index.html` | Trang chọn bản đồ và giao diện chung trong `maps/maps.css` | Ảnh xem trước từng map |
 | `/maps/trung-tam/index.html` | `maps/trung-tam/viewer.js` và `viewer.css` | `maps/trung-tam/trung-tam.glb` |
 | `/maps/khu-e/index.html` | Dùng chung viewer trong `maps/trung-tam/` | `maps/khu-e/khu-e.glb` |
-| `/maps/khu-a/index.html` | Viewer ban ngày và `maps/khu-a/sound.js` | `maps/khu-a/khu-a.glb` |
+| `/maps/khu-a/index.html` | Viewer chung, `maps/khu-a/night.js` và `maps/khu-a/sound.js` | `maps/khu-a/khu-a.glb` |
 
-Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ chỉ tự mở `index.html` cho đường dẫn `/`.
+Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ phục vụ từng tệp theo đường dẫn. Trang gốc `/` chuyển đến menu chọn bản đồ.
 
 ## Toàn cảnh 3D và các điểm tham quan
 
@@ -41,12 +41,12 @@ Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ chỉ t�
 
 ## Tòa nhà Trung tâm
 
-- `maps/trung-tam/viewer.js` quản lý di chuyển, chiếu sáng và kiểm tra va chạm cho hai map Trung tâm/Khu E. Từng trang chọn GLB và điểm vào qua `data-model` và `data-start-view`. Các điểm vào được lấy từ mốc trong GLB. Chọn điểm đứng, bấm **Đi bộ**, rồi dùng WASD hoặc phím mũi tên, Shift, F và Esc.
+- `maps/trung-tam/viewer.js` quản lý di chuyển, chiếu sáng và kiểm tra va chạm cho Trung tâm, Khu E và Khu A. Từng trang chọn GLB và điểm vào qua `data-model` và `data-start-view`. Các điểm vào được lấy từ mốc trong GLB. Chọn điểm đứng, bấm **Đi bộ**, rồi dùng WASD hoặc phím mũi tên, Shift, F và Esc.
 - Bảng đỉnh tháp ghi hai dòng theo ảnh mới: **TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT** / **THÀNH PHỐ HỒ CHÍ MINH**. Builder tạo chữ đỏ nổi phát sáng, phù hiệu bên trái, khung thép và hai đèn hắt. Material `nightLandmark` giữ chữ rõ trong sương; `landmarkLight`, `landmarkTarget` (tọa độ Blender) và `landmarkRange` cấp dữ liệu cho đèn rọi không đổ bóng. Khi sửa phải xuất lại cả `.blend` và `.glb`.
 - Cổng A nằm ở ranh phía trước, lệch trái trục vườn, mặt cổng cùng hướng với mặt chính Trung tâm. Tâm cổng trong Blender là `(-40, -39, 0)`; lối ô tô đi theo X = `-43.8`. Từ cổng đi vào nhánh cong bên trái vườn, tới góc tòa rồi rẽ vào sân trước; đường ngang còn nối tới trục đi bộ giữa vườn và sân bóng. Đối chiếu tour chính thức `https://360.hcmute.edu.vn/`, không đặt cổng trở lại bên hông tòa. Mốc `sau-cong` ở Three.js `(-43.8, 1.69, 27.5)`. Kích thước vẫn ước lượng từ ảnh.
 - Trung tâm dùng `CONFIG.environmentProfiles['trung-tam']`: sương `0.0065`, ánh nền `1.05`, ánh trăng `1.4` chiếu từ phía trước. Giữ trời tối nhưng phải nhìn rõ kính, lam và các tầng từ sân/cổng; không áp sương dày `0.027` của sân B cho khoảng nhìn xa 60–120 m. Khu B/E giữ cấu hình mặc định.
 - Khi nhìn chính diện tòa nhà, sân bóng nằm bên phải, qua đường dọc. Có thể đi qua khe lưới ở cạnh giáp tòa nhà hoặc chọn **Sân bóng** để vào thẳng sân. Đường bên trái uốn quanh vườn và gặp đường ngang phía trước.
-- Trời đêm dùng chung `src/world/environment.js`, màu trời/sương trong `src/config.js`. `src/world/localLights.js` dùng tối đa 6 đèn cục bộ (Trung tâm dành 2 đèn cho bảng tên và 4 đèn gần camera), lấy mốc từ GLB và các chụp đèn đã có trong builder. Cả ba map dùng chung `src/player/flashlight.js`; F bật/tắt đèn, chỉ đèn pin tạo bóng 512 px. Cảnh Trung tâm/E chỉ vẽ lại khi di chuyển, đổi góc, chọn điểm, resize hoặc khi đèn pin đang bật để cập nhật chập chờn. Khi sửa render của một map, kiểm tra entry point của map đó trước.
+- Trời đêm dùng chung `src/world/environment.js`, màu trời/sương trong `src/config.js`. `src/world/localLights.js` dùng tối đa 6 đèn cục bộ (Trung tâm dành 2 đèn cho bảng tên và 4 đèn gần camera), lấy mốc từ GLB và các chụp đèn đã có trong builder. Cả bốn map dùng chung `src/player/flashlight.js`; Nhấn F để bật hoặc tắt đèn pin. Ở Trung tâm và Khu E, đèn pin tạo bóng 512 px. Cảnh Trung tâm/E chỉ vẽ lại khi di chuyển, đổi góc, chọn điểm, resize hoặc khi đèn pin đang bật để cập nhật chập chờn. Khi sửa render của một map, kiểm tra entry point của map đó trước.
 
 ## Khu E
 
@@ -57,9 +57,12 @@ Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ chỉ t�
 
 - Mở `khu-a-demo.blend`. Trong **Scripting**, mở `tools/build_zone_a.py` (hoặc **Text → Reload** nếu đã mở) rồi **Run Script** để dựng lại phần tự động. Hướng trái/phải lấy theo người đứng ở vỉa hè phía Tòa nhà Trung tâm nhìn vào. Tên và vị trí mười khu có trong [sơ đồ quy ước](personal/khu-a/so-do-quy-uoc-demo-v1.png).
 - Trong Outliner, đặt vật thể mới vào **Khu A · Chi tiết chỉnh tay** → Collection của mã khu. Để thay một vật sinh tự động, nhân bản vật đó sang Collection chỉnh tay, đặt thuộc tính chuỗi `ka_replaces` trên bản sao bằng giá trị `ka_id` của bản gốc, rồi chạy lại script. Vật thể có `ka_walk` bằng `wall` tạo vật cản theo mặt bằng, còn `floor` tạo mặt đứng ở cao độ đỉnh. Với mái che hoặc tán cây cần đi qua bên dưới, chỉ gắn va chạm cho cột hoặc thân.
+- Builder Khu A lấy mẫu cây, ghế đá và texture bề mặt đã đóng gói từ `khu-b-mo-rong.blend`. Bản xuất GLB nhúng các texture dùng trong game.
 - Lưu file Blender rồi xuất từ thư mục gốc bằng `blender -b khu-a-demo.blend --python-exit-code 1 -P tools/export_zone_a.py`. Nếu chỉnh tay trong Blender, bước xuất đọc trực tiếp cảnh vừa lưu. Bản xuất dùng màu nền của các vật liệu thủ tục trong demo.
 - Mở **Chọn bản đồ → Khu A → Vỉa hè → Đi bộ**. Men theo hông phải nhà mái sáng, tới sân nhỏ rồi rẽ vào lối mái che hướng về khối nối. Đi dưới khối nối tới lối lát cạnh bồn cây dài. Các nút **Sân nhỏ** và **Sân cây** cho phép thử riêng từng đoạn.
+- Trang Khu A chọn tông ban đêm bằng `data-lighting="night"`. Các đèn hành lang lấy vị trí từ mốc `zoneLampPower` trong GLB. Mốc `zoneLampShadow` bật bóng tĩnh ở ba đèn. Bấm F khi đi bộ để bật hoặc tắt đèn pin.
 - Âm côn trùng đặt ở sân nhỏ. Lần đầu đi từ sân vào một trong hai lối mái che, âm nền giảm và một bước chân phát từ tầng trên. Esc mở menu và ngắt âm. Tải lại trang để thử sự kiện thêm lần nữa.
+- Ảnh thực tế `20261126_155209.jpg` chụp từ tầng 3 tại chỗ dãy lớp bên phải (KA-09) gặp khối nối trước (KA-06). Dùng ảnh để đối chiếu lan can, mép sàn và mặt hành lang nhìn thấy từ điểm nối này. [Ảnh trên Drive](https://drive.google.com/open?id=1x6XpV00jAdm6tXp4yG145R3uZvXfWlo6)
 - Hai ảnh đối chiếu nằm trong `maps/khu-a/preview-tren-cao.jpg` và `maps/khu-a/preview-mat-dat.jpg`. Đặt tên ảnh tư liệu mới theo mã và hướng nhìn, ví dụ `KA-05_tu-moc-tron_nhin-ve-day-lop.jpg`.
 
 ## Chỉnh cảnh và xuất từ Blender

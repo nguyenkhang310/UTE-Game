@@ -23,6 +23,7 @@ try {
 
 async function start() {
   const isZoneA = document.body.classList.contains('zone-a');
+  const night = isZoneA && canvas.dataset.lighting === 'night' ? await import('../khu-a/night.js') : null;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = isZoneA ? 1.09 : 1.05;
@@ -35,7 +36,7 @@ async function start() {
   scene.add(camera);
   const mapId = document.body.classList.contains('zone-e') ? 'khu-e' : 'trung-tam';
   const environment = isZoneA ? null : createEnvironment(scene, mapId);
-  const flashlight = isZoneA ? null : new Flashlight(camera);
+  const flashlight = !isZoneA || night ? new Flashlight(camera) : null;
   const torchHUD = document.createElement('p');
   if (flashlight) {
     torchHUD.className = 'campus-torch';
@@ -50,9 +51,12 @@ async function start() {
   });
 
   const { colliders, floors, views, limits, lamps, landmarkLights } = prepareCampus(scene, model.scene, renderer, isZoneA);
+  night?.detailNight(scene, model.scene);
   // Reserve two of the six night lights for the illuminated rooftop sign.
-  const updateLighting = isZoneA ? createDayLighting(scene, renderer, camera) : createLocalLighting(scene,
-    [...lamps, ...campusLampAnchors(mapId)], CONFIG.render.localLightCount - landmarkLights.length);
+  const updateLighting = isZoneA
+    ? trackShadowArea(night ? night.lightNight(scene) : createDayLighting(scene, renderer), renderer, camera)
+    : createLocalLighting(scene, [...lamps, ...campusLampAnchors(mapId)],
+      CONFIG.render.localLightCount - landmarkLights.length);
   const sound = canvas.dataset.sound === 'khu-a'
     ? (await import('../khu-a/sound.js')).courtyardSound(camera, model.scene) : null;
   const keys = new Set();
@@ -64,19 +68,27 @@ async function start() {
   let needsRender = true;
   let tour = null;
 
+  const layered = canvas.dataset.layeredFloors === 'true';
+  let footHeight = 0;
+
   function floorHeight(x, z) {
+    let highestReachable = 0;
     for (const floor of floors) {
       if (x < floor.minX || x > floor.maxX || z < floor.minZ || z > floor.maxZ) continue;
       const across = floor.axis === 'x';
       const distance = across ? x - floor.minX : floor.maxZ - z;
       const span = across ? floor.maxX - floor.minX : floor.maxZ - floor.minZ;
-      return THREE.MathUtils.lerp(floor.start, floor.end, distance / span);
+      const height = THREE.MathUtils.lerp(floor.start, floor.end, distance / span);
+      if (!layered) return height;
+      if (height <= footHeight + .28) highestReachable = Math.max(highestReachable, height);
     }
-    return 0;
+    return highestReachable;
   }
 
   function blocked(x, z) {
+    if (layered && footHeight - floorHeight(x, z) > .30) return true;
     return colliders.some((area) => {
+      if (layered && (footHeight >= area.top || footHeight + eyeHeight < area.bottom)) return false;
       const dx = x - THREE.MathUtils.clamp(x, area.minX, area.maxX);
       const dz = z - THREE.MathUtils.clamp(z, area.minZ, area.maxZ);
       return dx * dx + dz * dz < radius * radius;
@@ -87,6 +99,7 @@ async function start() {
     const view = views.get(viewKey);
     if (!view) return;
     camera.position.copy(view.position);
+    footHeight = camera.position.y - eyeHeight;
     camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
     for (const button of viewpointButtons) button.setAttribute('aria-pressed', String(button.dataset.view === viewKey));
     updateLighting(camera.position);
@@ -112,6 +125,7 @@ async function start() {
       event.preventDefault();
       const on = flashlight.toggle();
       torchHUD.textContent = `ĐÈN PIN ${on ? 'BẬT' : 'TẮT'} [F]`;
+      if (isZoneA) renderer.shadowMap.needsUpdate = true;
       needsRender = true;
     }
     if (!movementKeys.has(event.code)) return;
@@ -198,24 +212,36 @@ async function start() {
       if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
       const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
       move.normalize().multiplyScalar(dt * (running ? 7.7 : 4.5));
-      const nextX = THREE.MathUtils.clamp(camera.position.x + move.x, limits.minX, limits.maxX);
-      const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z, limits.minZ, limits.maxZ);
-      if (!blocked(nextX, camera.position.z)) camera.position.x = nextX;
-      if (!blocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+      // A sprint frame can cover two risers. Resolve one tread at a time.
+      const substeps = layered ? Math.max(1, Math.ceil(move.length() / .15)) : 1;
+      for (let step = 0; step < substeps; step++) {
+        const nextX = THREE.MathUtils.clamp(camera.position.x + move.x / substeps, limits.minX, limits.maxX);
+        const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z / substeps, limits.minZ, limits.maxZ);
+        if (!blocked(nextX, camera.position.z)) camera.position.x = nextX;
+        if (!blocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+        if (layered) footHeight = floorHeight(camera.position.x, camera.position.z);
+      }
       sound?.move(camera.position);
       updateLighting(camera.position);
       needsRender = true;
     }
     if (controls.isLocked) {
-      const target = eyeHeight + floorHeight(camera.position.x, camera.position.z);
+      footHeight = floorHeight(camera.position.x, camera.position.z);
+      const target = eyeHeight + footHeight;
       if (Math.abs(camera.position.y - target) > .001) {
         camera.position.y = THREE.MathUtils.damp(camera.position.y, target, 15, dt);
         needsRender = true;
       }
     }
-    if (!tour?.active && flashlight?.on) {
+    if (!tour?.active && flashlight?.on && (!isZoneA || controls.isLocked)) {
+      const previous = flashlight.spot.intensity;
+      camera.updateMatrixWorld();
       flashlight.update(dt);
-      needsRender = true;
+      if (isZoneA && flashlight.spot.shadow.needsUpdate) {
+        renderer.shadowMap.needsUpdate = true;
+        needsRender = true;
+      }
+      if (!isZoneA || flashlight.spot.intensity !== previous) needsRender = true;
     }
     if (needsRender) {
       tour?.update();
@@ -225,7 +251,7 @@ async function start() {
   });
 }
 
-function createDayLighting(scene, renderer, camera) {
+function createDayLighting(scene, renderer) {
   scene.fog = new THREE.FogExp2(0xb4cedc, 0.0047);
   const sky = document.createElement('canvas');
   sky.width = 256;
@@ -250,6 +276,11 @@ function createDayLighting(scene, renderer, camera) {
 
   scene.add(new THREE.HemisphereLight(0xdcebff, 0x858069, 1.06));
   const sun = new THREE.DirectionalLight(0xffeed9, 2.25);
+  scene.add(sun, sun.target);
+  return sun;
+}
+
+function trackShadowArea(sun, renderer, camera) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -55;
@@ -261,7 +292,6 @@ function createDayLighting(scene, renderer, camera) {
   sun.shadow.normalBias = .056;
   sun.shadow.bias = -.00012;
   sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun, sun.target);
   let lastShadowArea = '';
   return () => {
     const x = Math.round(camera.position.x / 12) * 12;
@@ -318,7 +348,7 @@ function prepareCampus(scene, root, renderer, isZoneA) {
         maxZ: position.z + scale.z,
       };
       if (data.walkLimits) limits = area;
-      else if (data.walkCollider) colliders.push(area);
+      else if (data.walkCollider) colliders.push({ ...area, bottom: data.wallBottom, top: data.wallTop });
       else floors.push({ ...area, start: data.floorStart, end: data.floorEnd, axis: data.floorAxis });
     }
     if (isZoneA && data.centralLight) {

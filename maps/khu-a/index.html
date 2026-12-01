@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#142632">
+  <meta name="theme-color" content="#0b0e14">
   <title>Khu A · HCMUTE</title>
   <link rel="stylesheet" href="../trung-tam/viewer.css">
   <script type="importmap">
@@ -17,7 +17,7 @@
 </head>
 <body class="zone-a">
   <canvas id="scene" aria-label="Khu A, hai dãy lớp học và sân cây"
-    data-model="./khu-a.glb" data-sound="khu-a" data-start-view="via-he"></canvas>
+    data-lighting="night" data-layered-floors="true" data-model="./khu-a.glb" data-sound="khu-a" data-start-view="via-he"></canvas>
   <div class="aim" aria-hidden="true"></div>
   <main id="menu" class="menu">
     <div class="menu-panel">
@@ -27,11 +27,15 @@
       <div class="viewpoints" aria-label="Điểm bắt đầu">
         <button type="button" data-view="via-he" aria-pressed="true" disabled>Vỉa hè</button>
         <button type="button" data-view="san-nho" aria-pressed="false" disabled>Sân nhỏ</button>
+        <button type="button" data-view="tret-06" aria-pressed="false" disabled>KA-06 tầng trệt</button>
+        <button type="button" data-view="tang-2-06" aria-pressed="false" disabled>KA-06 tầng 2</button>
+        <button type="button" data-view="tang-3-06" aria-pressed="false" disabled>KA-06 tầng 3</button>
+        <button type="button" data-view="lop-mau" aria-pressed="false" disabled>Phòng học mẫu</button>
         <button type="button" data-view="san-cay" aria-pressed="false" disabled>Sân cây</button>
       </div>
       <div class="entry">
         <button id="enter" class="enter" type="button" disabled>Đang tải…</button>
-        <span class="controls"><kbd>WASD</kbd> đi · <kbd>Chuột</kbd> nhìn · <kbd>Esc</kbd> mở menu</span>
+        <span class="controls"><kbd>WASD</kbd> đi · <kbd>Chuột</kbd> nhìn · <kbd>F</kbd> đèn pin · <kbd>Esc</kbd> mở menu</span>
       </div>
       <p class="notice" id="notice" role="status"></p>
     </div>

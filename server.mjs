@@ -29,8 +29,11 @@ const MIME = {
 const server = createServer((request, response) => {
   try {
     const url = new URL(request.url, `http://${request.headers.host}`);
-    let pathname = decodeURIComponent(url.pathname);
-    if (pathname === '/') pathname = '/index.html';
+    const pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/') {
+      response.writeHead(302, { Location: '/maps/index.html' + url.search }).end();
+      return;
+    }
 
     const filePath = normalize(join(root, pathname));
     if (!filePath.startsWith(root)) {
@@ -56,5 +59,5 @@ const server = createServer((request, response) => {
 });
 
 server.listen(port, () => {
-  console.log(`Khu B HCMUTE đang chạy tại http://localhost:${port}`);
+  console.log(`UTE-Game đang chạy tại http://localhost:${port}`);
 });
