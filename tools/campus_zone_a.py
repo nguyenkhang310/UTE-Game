@@ -9,7 +9,8 @@ import copy
 import math
 
 from campus_halls import OPPOSITE, Hall, finishes, rib
-from campus_kit import Side, badge, colliders, emissive, lamps, lettering, level, place, props, rng, sheet, solid, sounds, span, views
+import campus_signs as signs
+from campus_kit import Side, colliders, emissive, lamps, lettering, level, place, props, rng, sheet, solid, sounds, span, views
 from campus_mesh import Mesh, surface, tiled
 from campus_rooms import Decor, Room, limewash, openwall, pattern
 
@@ -695,9 +696,7 @@ def khu_d(group, m):
         sign.box(fine, u - .03, u + .03, .10, .16, high + .1, high + 1.5, kit.steel)
     for a, b, c, d in ((0, 8.2, high + .24, high + .30), (0, 8.2, high + 1.66, high + 1.72)):
         sign.box(fine, a, b, .26, .28, c, d, m.trim)
-    badge(fine, sign, .85, .285, high + .98, 1.12, m.logo)
-    for words, y, size, wide in (('TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HỒ CHÍ MINH', 1.46, .15, 6.0), ('KHOA ĐIỆN - ĐIỆN TỬ', 1.02, .44, 6.2), ('FACULTY OF ELECTRICAL & ELECTRONICS ENGINEERING', .56, .17, 6.2)):
-        lettering(group, words, sign, 4.75, .265, high + y, wide, size, kit.letter, kit.bold)
+    signs.board(fine, sign, 4.1, .29, high + .98, 'khoa-dien', width=8.0, lit=True)
     lamps.append([x0 - 5.0, high + 1.9, -210.5, 11, 7, 'fff3dc'])
     # Trong sảnh: vách kính hai mặt có lối mở, quầy tiếp tân vàng, tủ cúp, màn hình, ghế chờ.
     for x in (x1 - .1, x2 + .1):

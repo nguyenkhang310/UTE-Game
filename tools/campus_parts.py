@@ -300,6 +300,30 @@ def export(path, objects, quantise=16):
         scratch.replace(path)
 
 
+HEIGHT = {'dau': 17.46, 'bang': 9.76, 'cau': 6.98}
+
+
+def trunks(ob):
+    """Gốc (x, y) và độ cao của từng thân cây trong một lưới."""
+    if 'tán lá' in ob.name:
+        return []
+    m = np.array(ob.matrix_world)
+    p = np.array([v.co for v in ob.data.vertices]) @ m[:3, :3].T + m[:3, 3]
+    if re.search(r'\d', ob.name.split('.')[0]):  # tên có số thứ tự là lưới của đúng một cây, rễ có thể bè rộng
+        band = p[(p[:, 2] > .3) & (p[:, 2] < 1.6)]
+        return [(*map(float, (band if len(band) else p)[:, :2].mean(0)), float(p[:, 2].max()))]
+    foot = p[p[:, 2] < .35]
+    found = []
+    while len(foot):
+        near = np.hypot(*(foot[:, :2] - foot[0, :2]).T) < 1.3
+        x, y = foot[near][:, :2].mean(0)
+        column = p[np.hypot(p[:, 0] - x, p[:, 1] - y) < 2.2]
+        if column[:, 2].max() > 2.2:
+            found.append((float(x), float(y), float(column[:, 2].max())))
+        foot = foot[~near]
+    return found
+
+
 def convert(zone):
     spec = json.loads((OUT / 'layout.json').read_text(encoding='utf8'))['zones'][zone]
     dx, dz = spec['offset']
@@ -307,11 +331,22 @@ def convert(zone):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(ROOT / spec['source']))
     sources = list(bpy.context.scene.objects)
-    kept, shrine, removed = [], [], 0
+    kept, shrine, removed, planted = [], [], 0, {}
     for ob in sources:
         if ob.type != 'MESH':
             continue
         if matches(spec.get('drop', []), ob.name):
+            removed += 1
+            continue
+        entry = next((entry for entry in spec.get('trees', []) if re.search(entry[0], ob.name)), None)
+        if entry:
+            # [mẫu tên, loại cây, vùng trồng cau…]: cây đúc liền trong map cũ đổi thành vật mẫu đặt lặp để bước campus_trees.py dời được khi vướng nhà.
+            for x, y, top in trunks(ob):
+                x, z = x + dx, dz - y
+                kind = 'cau' if any(a < x < b and c < z < d for a, b, c, d in entry[2:]) else entry[1]
+                if not inside(cut, np.array([x - dx]), np.array([z - dz]))[0]:
+                    scale = min(1.3, max(.55, top * 1.06 / HEIGHT[kind]))
+                    planted.setdefault(kind, []).append([round(x, 2), round(z, 2), round(x * 1.7 % 6.28, 3), round(scale, 3)])
             removed += 1
             continue
         parent = ob.parent
@@ -353,6 +388,8 @@ def convert(zone):
             if mat is None or matches(drop_materials, mat.name):
                 continue
             mask = keep & (slot == index)
+            if leafy and 'leafTop' in spec:  # tán cây đã đổi sang vật mẫu, chỉ giữ hàng rào và bụi thấp
+                mask &= centre[:, 2] < spec['leafTop']
             if not mask.any():
                 continue
             q, qn, quv, qc = p[mask], normal[mask], uv[mask], centre[mask]
@@ -494,7 +531,7 @@ def convert(zone):
     export(OUT / f'{zone}.glb', result)
     data = {'offset': [dx, dz], 'colliders': colliders,
             'floors': [[r(a + dx), r(b + dx), r(c + dz), r(d + dz), r(s), r(e), int(ax)] for a, b, c, d, s, e, ax in floors],
-            'lamps': lamps, 'views': views, 'sounds': sounds, 'landmarks': landmarks, **extra}
+            'lamps': lamps, 'views': views, 'sounds': sounds, 'landmarks': landmarks, 'props': planted, **extra}
     (OUT / f'{zone}.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     size = (OUT / f'{zone}.glb').stat().st_size / 1e6
     print(f'[khuôn viên] {zone}: {len(result)} lưới, {triangles:,} tam giác, {size:.1f} MB, '

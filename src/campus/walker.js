@@ -4,16 +4,21 @@ import { DROP, EYE, RADIUS, STEP } from './ground.js';
 const WALK = 3.4, RUN = 6.4, ACCELERATION = 10, JUMP = 5.6, GRAVITY = 19;
 /** Khi nhảy, chân cách mép sàn chừng này thì đặt được lên. */
 const LEDGE = 0.1;
+/** Mắt cao hơn mặt ghế chừng này khi ngồi. */
+const SEATED = 0.74;
 const LIMITS = { minX: -282, maxX: 228, minZ: -378, maxZ: 98 };
 const MOVES = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
 /** Đi bộ góc nhìn thứ nhất: bậc thềm, nhảy, nhiều tầng sàn và trượt dọc tường. */
 export class Walker {
-  constructor(camera, ground, { onStep, onLand } = {}) {
+  constructor(camera, ground, { onStep, onLand, onStand } = {}) {
     this.camera = camera;
     this.ground = ground;
     this.onStep = onStep;
     this.onLand = onLand;
+    this.onStand = onStand;
+    /** Chỗ đang ngồi và chỗ đứng trước đó, hoặc null. */
+    this.seated = null;
     this.keys = new Set();
     this.enabled = false;
     this.velocity = new THREE.Vector3();
@@ -29,9 +34,11 @@ export class Walker {
       if (event.code === 'Space') {
         if (event.target.closest?.('button,a,summary')) return;
         event.preventDefault();
+        if (this.seated) { this.onStand?.(); return; }
         if (!event.repeat && this.grounded) { this.grounded = false; this.fall = JUMP; }
       } else if (MOVES[event.code] || event.code.startsWith('Shift')) {
         this.keys.add(event.code);
+        if (this.seated && MOVES[event.code] && !event.repeat) this.onStand?.();
         if (MOVES[event.code]) event.preventDefault();
       }
     });
@@ -43,7 +50,27 @@ export class Walker {
 
   stop() { this.keys.clear(); this.velocity.set(0, 0, 0); }
 
+  /** Ngồi vào `seat` { x, z, floor, h, yaw }: máy quay hạ xuống tầm mắt người ngồi, vẫn nhìn quanh được. */
+  sit(seat) {
+    const { x, z } = this.camera.position;
+    this.seated = { x: seat.x, y: seat.floor + seat.h + SEATED, z: seat.z, back: this.seated?.back ?? [x, this.feet, z], turn: seat.yaw, time: 0 };
+    this.stop();
+  }
+
+  /** Đứng lên đúng chỗ đã đứng trước khi ngồi, chỗ đó chắc chắn trống. */
+  stand() {
+    if (!this.seated) return;
+    const [x, feet, z] = this.seated.back;
+    this.rising = { time: 0, x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, back: [x, feet, z] };
+    this.seated = null;
+    this.feet = this.eye = feet;
+    this.fall = 0;
+    this.grounded = true;
+  }
+
   place([x, y, z], yaw = 0, pitch = 0) {
+    if (this.seated) { this.seated = null; this.onStand?.(); }
+    this.rising = null;
     this.feet = this.ground.height(x, z, y - EYE);
     this.eye = this.feet;
     this.fall = 0;
@@ -63,13 +90,29 @@ export class Walker {
     const { ground, feet } = this;
     const next = this.grounded ? ground.height(x, z, feet) : feet, reach = this.grounded ? STEP : LEDGE;
     if (this.grounded && feet - next > DROP) return false;
-    if (!ground.blocked(x, z, Math.max(next, this.grounded ? 0 : feet), RADIUS, reach)) return true;
+    if (!ground.blocked(x, z, Math.max(next, this.grounded ? next : feet), RADIUS, reach)) return true;
     // Lỡ chồng lên vật cản (vừa rơi sát mép, điểm đứng quá sát tường) thì cho bước ra.
     const { x: px, z: pz } = this.camera.position;
     return ground.blocked(px, pz, feet, RADIUS, reach) && !ground.blocked(x, z, feet, RADIUS * 0.55, reach);
   }
 
   update(dt) {
+    const { position: spot, rotation } = this.camera;
+    if (this.seated) {
+      const seat = this.seated;
+      seat.time += dt;
+      const k = 1 - Math.exp(-dt * 7);
+      spot.x += (seat.x - spot.x) * k; spot.y += (seat.y - spot.y) * k; spot.z += (seat.z - spot.z) * k;
+      // Nửa giây đầu xoay theo hướng ghế, sau đó để người chơi tự nhìn.
+      if (seat.time < 0.6) rotation.y += Math.atan2(Math.sin(seat.turn - rotation.y), Math.cos(seat.turn - rotation.y)) * k;
+      return;
+    }
+    if (this.rising) {
+      const { back } = this.rising, t = Math.min(1, this.rising.time += dt * 2.6), e = t * t * (3 - 2 * t);
+      spot.set(this.rising.x + (back[0] - this.rising.x) * e, this.rising.y + (back[1] + EYE - this.rising.y) * e, this.rising.z + (back[2] - this.rising.z) * e);
+      if (t === 1) this.rising = null;
+      return;
+    }
     let side = 0, ahead = 0;
     for (const code of this.keys) if (MOVES[code]) { side += MOVES[code][0]; ahead += MOVES[code][1]; }
     side = Math.sign(side); ahead = Math.sign(ahead);

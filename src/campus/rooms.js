@@ -3,14 +3,14 @@
 
 /** Thứ tự tòa nhà trong danh sách và nhóm màu của từng tòa. */
 const BUILDINGS = [
-  ['Tháp A1', 'trung-tam'], ['Dãy A2', 'trung-tam'], ['Dãy A3', 'trung-tam'], ['Dãy A4', 'trung-tam'], ['Dãy A5', 'trung-tam'],
+  ['Beehive', 'trung-tam'], ['Tháp A1', 'trung-tam'], ['Dãy A2', 'trung-tam'], ['Dãy A3', 'trung-tam'], ['Dãy A4', 'trung-tam'], ['Dãy A5', 'trung-tam'],
   ['Khu A', 'khu-a'], ['Khu A · dãy Tây', 'khu-a'], ['Khu A · dãy Đông', 'khu-a'],
-  ['Khu B', 'khu-b'], ['Khu C', 'khu-b'], ['Khu D', 'khu-b'], ['Khu E', 'khu-e'], ['Tòa F1', 'khu-f'], ['Xưởng thực tập', 'khu-f'],
+  ['Khu B', 'khu-b'], ['Khu C', 'khu-b'], ['Khu D', 'khu-b'], ['Khoa Cơ khí', 'khu-e'], ['Viện Phát triển Ngôn ngữ', 'khu-e'], ['Khu E', 'khu-e'], ['Tòa F1', 'khu-f'], ['Xưởng thực tập', 'khu-f'],
 ];
 const KINDS = { lop: 'Phòng học', 'van-phong': 'Văn phòng', 'giao-dich': 'Quầy giao dịch', lab: 'Phòng thí nghiệm', xuong: 'Xưởng thực tập' };
 
 export const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-export const floorTitle = floor => (floor ? `Tầng ${floor + 1}` : 'Tầng trệt');
+export const floorTitle = floor => (floor < 0 ? 'Tầng hầm' : floor ? `Tầng ${floor + 1}` : 'Tầng trệt');
 /** Tên phòng ban in hoa trên biển cửa, đổi về chữ thường để đọc trong giao diện. */
 const sentence = text => text.replace(/\p{L}+/gu, (word, at) => (/^(BM|PTN|P)$/.test(word) ? word : at ? word.toLowerCase() : word[0] + word.slice(1).toLowerCase()));
 
@@ -28,7 +28,7 @@ export function resolveRooms(datas) {
       const name = label ? sentence(label) : '';
       const wide = box && (box[1] - box[0]) * (box[3] - box[2]);
       rooms.push({ key, code, room: true, group: BUILDINGS[rank.get(building)][1], building, floor, lit: Boolean(lit), box, rank: 3,
-        title: `Phòng ${code}`, position: [x, y, z], yaw, pitch,
+        title: /^\d|^[A-Z]{1,3}\d?[-.\d]/.test(code) ? `Phòng ${code}` : code, position: [x, y, z], yaw, pitch,
         anchor: box ? [(box[0] + box[1]) / 2, box[4] + 1.6, (box[2] + box[3]) / 2] : [x, y, z],
         detail: [name || KINDS[kind] || 'Phòng', building, floorTitle(floor).toLowerCase(), wide && `khoảng ${Math.round(wide)} m²`, lit ? 'đèn còn sáng' : 'đèn đã tắt'].filter(Boolean).join(' · ') });
     }

@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 
 from campus_furniture import FOOT, Paint
-from campus_kit import Side, colliders, emissive, lamps, lettering, level, moved, props, shells, solid, span, views
+from campus_kit import Side, classes, colliders, emissive, lamps, lettering, level, moved, props, shells, solid, span, views
 from campus_mesh import Mesh, noise, packed_image, surface, tiled
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -326,6 +326,17 @@ def openwall(mesh, m, side, height, openings, outside, inside, *, thick=.24, bas
                 side.box(mesh, u0 + i * .16 - .007, u0 + i * .16 + .007, -thick + .02, -thick + .034, h0, h1, m.white)
             for i in range(1, int((h1 - h0) / .32)):
                 side.box(mesh, u0, u1, -thick + .018, -thick + .032, h0 + i * .32 - .007, h0 + i * .32 + .007, m.white)
+        elif kind == 'sat':  # cửa sổ khung sắt xám song ngang của Khu B, phần trên là ô thoáng
+            n = max(1, round((u1 - u0) / .78))
+            for i in range(1, n):
+                u = u0 + (u1 - u0) * i / n
+                side.box(mesh, u - .02, u + .02, -half - .035, -half + .035, h0, h1, frame)
+            split = h1 - .52 if h1 - h0 > 1.2 else h1
+            side.box(mesh, u0, u1, -half - .035, -half + .035, split - .02, split + .02, frame)
+            rows = max(2, round((h1 - h0) / .17))
+            for i in range(1, rows):
+                y = h0 + (h1 - h0) * i / rows
+                side.box(mesh, u0, u1, -half + .015, -half + .028, y - .008, y + .008, frame)
         else:
             n = max(1, round((u1 - u0) / 1.1))
             for i in range(1, n):
@@ -464,99 +475,6 @@ def classroom(room, *, lit=True, logo_left=True, door=None, messy=.10, last=None
             room.lamp(W / 2, v, 14, 9.5)
 
 
-# Tim các cửa (Z toàn khuôn viên) trên ba mặt hành lang Khối B, D; khớp danh sách trong build_courtyard.py.
-HALL_DOORS = {
-    'D': [-287.4, -278.75, -270.53, -261.05, -252.2],
-    'B-ngoai': [-(y + 264) for y in (-14.9, -8.05, -.15, 14.35, 20.87, 28.05)],
-    'B-san': [-(y + 264) for y in (-17.6, -10.65, -5.1, .25, 11.9, 19.0, 26.6)],
-}
-
-
-def hall_lining(room, face, hall, mat, depth=.02):
-    """Ốp vôi mặt trong tường gạch giáp hành lang, chừa đúng dải cửa sổ và ô cửa đi của mặt ngoài."""
-    middle, half = -269.2, 27.5
-    H = room.H
-    # Cùng quy tắc chia cửa sổ với gallery() trong build_courtyard.py; đổi bên kia thì đổi cả ở đây.
-    cuts = [(z - 1.079, z + 1.079) for z in HALL_DOORS[hall]]
-    passage = [] if hall == 'D' else [(-268.52 - 1.19, -268.52 + 1.19)]
-
-    def panel(z0, z1, h0, h1):
-        z0, z1 = max(z0, room.z0), min(z1, room.z1)
-        if z1 - z0 < .02:
-            return
-        v0, v1 = (z0 - room.z0, z1 - room.z0) if room.front == 'N' else (room.z1 - z1, room.z1 - z0)
-        s0, s1 = (v0, v1) if face == 'R' else (room.D - v1, room.D - v0)
-        room.on(face, s0, s1, h0, h1, 0, depth, mat)
-
-    for a, b in cuts:
-        panel(a, b, 2.24, H)
-    cursor = middle - half
-    for a, b in [*sorted(cuts + passage), (middle + half, 0)]:
-        width, centre = a - cursor, (a + cursor) / 2
-        if width >= .10:
-            if width < .94 or abs(centre - middle) > half - 4.6:
-                panel(cursor, a, 0, H)
-            else:
-                glass = max(.61, width - .58) / 2 - .02
-                panel(cursor, a, 0, .80)
-                panel(cursor, a, 2.56, H)
-                panel(cursor, centre - glass, .80, 2.56)
-                panel(centre + glass, a, .80, 2.56)
-        cursor = max(cursor, b)
-
-
-def rooms_b(group, m):
-    """Dãy B, C, D: vỏ nhà đã có cửa sổ kính trong; thêm sàn, trần, vách ngăn và đồ đạc."""
-    G, H = .735, 2.90
-    # Dãy D: năm lớp học dọc hành lang phía tây.
-    cuts = [-296.58, -283.1, -274.6, -265.8, -256.6, -241.82]
-    doors = [-287.4, -278.75, -270.53, -261.05, -252.2]
-    fronts = ['N', 'S', 'S', 'S', 'N']
-    lights = [1, 0, 1, 1, 0]
-    for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
-        room = Room(group, m, f'day-D-{k // 2}', (13.52, 23.46, a + (.07 if k else 0), b - (.07 if k < 4 else 0)), G, H, fronts[k])
-        face = 'L' if fronts[k] == 'N' else 'R'
-        v = doors[k] - room.z0 if fronts[k] == 'N' else room.z1 - doors[k]
-        classroom(room, lit=bool(lights[k]), door=(0 if face == 'L' else room.W, v), logo_left=face == 'R', messy=.16, last=8.2 if k == 0 else None, blank='R' if face == 'L' else 'L')
-        hall_lining(room, face, 'D', m.wall)
-        steeldoor(room, face, (room.D - v) if face == 'L' else v)
-        if k:
-            back = 'F' if fronts[k] == 'N' else 'B'
-            x0, z0 = 13.40, a - .07
-            span(room.mesh, x0, 23.5, a - .07, a + .07, G - .1, G + H + .02, m.wall)
-            solid(x0, 23.5, a - .07, a + .07)
-        if k == 0:
-            room.view('lop-d', 3.1, room.D - .75, -.24, -.09)
-        room.view(f'lop-d-{k}', *((1.05, v) if face == 'L' else (room.W - 1.05, v)), -.75 if face == 'L' else .75, -.07)
-        room.done()
-    # Khối giữa B, nửa bắc: một lớp học sát đầu nhà.
-    room = Room(group, m, 'day-B', (-13.07, -3.13, -296.45, -287.50), G, H, 'S')
-    classroom(room, lit=True, door=(room.W, room.z1 + 292.05), logo_left=False)
-    hall_lining(room, 'R', 'B-ngoai', m.wall, .125)
-    hall_lining(room, 'L', 'B-san', m.wall, .125)
-    steeldoor(room, 'R', room.z1 + 292.05)
-    steeldoor(room, 'L', room.D - (room.z1 + 290.6))
-    room.view('lop-b', room.W - 1.1, room.z1 + 292.05, .8, -.07)
-    span(room.mesh, -13.1, -3.1, -287.50, -287.36, G - .1, G + H + .02, m.wall)
-    solid(-13.1, -3.1, -287.50, -287.36)
-    room.done()
-    store = Room(group, m, 'day-B', (-13.07, -7.24, -282.31, -269.90), G, H, 'N')
-    store.ground(m.whitetile)
-    store.top(m.plain)
-    for v in (2, 4.2, 6.4, 8.6):
-        store.put('ke-thep' if v != 4.2 else 'tu-kinh', 3.6, v, 0)
-    store.put('thung', 4.9, 11.2, .4)
-    store.put('tu-say', .5, 10.6, math.pi / 2)
-    store.tubes([(2.4, 3), (2.4, 9)], False)
-    steeldoor(store, 'L', store.D - (-278.35 - store.z0))
-    store.view('kho-hoa', 1.1, store.D - (-278.35 - store.z0), -1.9, -.07)
-    span(store.mesh, -9.05, -7.2, -282.45, -282.31, G - .1, G + H, m.wall)
-    solid(-9.05, -7.2, -282.45, -282.31)
-    store.done()
-    chemistry(group, m, G, H)
-    electric(group, m, G, H)
-
-
 def steeldoor(room, face, s, width=2.02, tall=2.16):
     """Cửa sắt kính khung bao như dãy B, hai cánh mở ép vào tường."""
     m, wall = room.m, Wall(room, face)
@@ -574,69 +492,6 @@ def steeldoor(room, face, s, width=2.02, tall=2.16):
             room.t([(*at(k), .03), (*at(k), tall)], .020 if k in (0, 1) else .009, m.grey, 4)
         for h in (.04, .74, 1.1, 1.46, 1.82, tall):
             room.t([(*p, h), (*q, h)], .014, m.grey, 4)
-
-
-# ---------- Khối B: phòng thí nghiệm Hóa ----------
-
-def chemistry(group, m, G, H):
-    room = Room(group, m, 'day-B', (-13.07, -3.13, -261.62, -251.75), G, H, 'N')
-    room.ground(m.whitetile)
-    room.top(m.plain)
-    for z0, z1, x0, x1 in ((-261.76, -261.62, -13.1, -7.15), (-251.75, -251.61, -9.05, -3.1)):
-        span(room.mesh, x0, x1, z0, z1, G - .1, G + H, m.plain)
-        solid(x0, x1, z0, z1)
-    for v in (3.2, 6.6):
-        room.b(0, room.W, v - .16, v + .16, H - .32, H, m.plain)
-    room.tubes([(u, v) for u in (2.5, 7.5) for v in (1.6, 4.9, 8.3)], True, 'u')
-    room.fan(3.6, 4.9)
-    room.fan(6.6, 8.2)
-    # Bảng xanh, bàn giáo viên gỗ đỏ, kệ cam, tủ hút.
-    room.on('F', 2.7, 5.1, .92, 2.12, 0, .04, m.dark)
-    room.on('F', 2.74, 5.06, .96, 2.08, .04, .05, m.board)
-    rng = random.Random(4)
-    for k in range(16):
-        s, h = rng.uniform(2.85, 4.2), 1.08 + rng.randrange(10) * .09
-        room.on('F', s, s + rng.uniform(.15, .7), h, h + .012, .05, .052, m.paper)
-    room.put('ban-lanh-dao', 3.9, 1.35, math.pi)
-    room.put('ghe-go', 3.9, .72, math.pi)
-    room.put('ke-go', 1.15, .26, math.pi)
-    room.poster('F', 1.2, 2.2, .8, 1.0, m.azure, 3)
-    room.put('tu-lanh', .42, 2.6, -math.pi / 2)
-    room.put('tu-hut', 6.5, .45, math.pi)
-    room.put('tu-hut', 7.9, .45, math.pi)
-    room.put('tu-say', 5.55, .42, math.pi)
-    room.put('ban-hoa', 3.0, 5.3)
-    room.put('ban-hoa', 5.55, 5.3)
-    room.put('ban-hoa', 5.55, 8.2)
-    for u, v in ((2.2, 4.25), (3.4, 4.2), (5.0, 4.25), (6.1, 4.2), (2.4, 6.3), (3.6, 6.3), (4.9, 7.1), (6.3, 7.1), (5.2, 9.25), (6.2, 9.2)):
-        room.put('ghe-nhua', u, v, u)
-    room.put('tu-kinh', 1.6, 9.5)
-    room.put('binh-chua-chay', 9.6, 5.2, -math.pi / 2)
-    room.text('NỘI QUY PHÒNG THÍ NGHIỆM', 'F', 1.2, 2.77, .9, .07, m.ink)
-    room.lamp(3.2, 4.4, 15, 9)
-    room.lamp(6.8, 7.4, 13, 8)
-    hall_lining(room, 'L', 'B-ngoai', m.plain, .125)
-    hall_lining(room, 'R', 'B-san', m.plain, .125)
-    steeldoor(room, 'L', room.D - (-255.95 - room.z0))
-    steeldoor(room, 'R', -258.9 - room.z0)
-    steeldoor(room, 'R', -253.35 - room.z0)
-    room.view('lab-hoa', 8.9, 8.45, .80, -.10)
-    room.done()
-    for rect in ((-13.07, -7.24, -267.15, -261.76), ):
-        prep = Room(group, m, 'day-B', rect, G, H, 'W')
-        prep.ground(m.whitetile)
-        prep.top(m.plain)
-        prep.put('ke-thep', 1.0, 3.2, math.pi / 2)
-        prep.put('tu-lanh', 4.8, 5.2)
-        prep.put('tu-kinh', 3.2, 5.5)
-        steeldoor(prep, 'F', prep.W - (-263.85 - prep.z0))
-        prep.done()
-    # Phần cuối khối B không có cửa vào: vẫn có sàn và trần khi nhìn qua cửa sổ.
-    for rect in ((-9.05, -7.24, -251.6, -246.55), (-13.07, -7.24, -246.5, -241.95), (-7.24, -3.13, -243.85, -241.95), (-9.05, -7.24, -287.36, -282.45)):
-        rest = Room(group, m, 'day-B', rect, G, H, 'N')
-        rest.ground(m.whitetile, walk=False)
-        rest.top(m.plain)
-        rest.done()
 
 
 # ---------- Dãy C: điện tử, máy điện ----------
@@ -1634,104 +1489,6 @@ def printing(group, m):
     room.done()
 
 
-def studio(group, m):
-    """Cơ khí máy 2 và 3 ở tầng trệt khối trắng: phòng xe tự hành phông xanh, phòng cơ điện tử."""
-    F, H = .06, 3.05
-    hall = Room(group, m, 'khoi-trang', (-179.2, -174.8, 21.3, 35.7), F, H, 'S')
-    hall.ground(m.tile)
-    hall.top(m.ceiling)
-    hall.panels(1, 4, True)
-    hall.lamp(2.2, 7, 15, 9)
-    hall.poster('L', 9.0, 1.7, .8, 1.1, m.azure, 2)
-    hall.poster('R', 6.0, 1.7, .8, 1.1, m.paper, 3)
-    hall.put('chau-cay', .5, 1.0)
-    hall.put('chau-cay', 3.9, 1.0)
-    hall.text('KHOA CƠ KHÍ CHẾ TẠO MÁY', 'F', 2.2, 2.3, 3.0, .18, m.azure)
-    hall.picture('F', 2.2, 1.6, .8, .8, m.logo)
-    door = 24.6
-    for x0, x1 in ((-179.35, -179.2), (-174.8, -174.65)):
-        for z0, z1 in ((21.3, door - .75), (door + .75, 35.7)):
-            span(hall.mesh, x0, x1, z0, z1, 0, 3.2, m.plain)
-            solid(x0, x1, z0, z1)
-        span(hall.mesh, x0, x1, door - .75, door + .75, 2.3, 3.2, m.plain)
-    hall.done()
-    # Máy 2: dãy máy tính bao quanh, khung truss và phông xanh cuối phòng.
-    room = Room(group, m, 'co-khi-may-2', (-193.7, -179.35, 21.3, 35.7), F, H, 'W')
-    W, D = room.W, room.D
-    room.ground(m.herring)
-    room.top(m.plain)
-    room.panels(3, 4, True)
-    for s in (0, W):
-        room.b(s - .01, s + .01, 0, D, 0, H, m.plain)
-    room.on('F', 0, W, 0, H, 0, .01, m.greenscreen)
-    for s in (0, W - .02):
-        room.b(s, s + .02, 0, 4.0, 0, H, m.greenscreen)
-    room.b(.4, W - .4, .3, 3.9, .004, .012, m.pale)
-    for u, v in ((.5, 4.3), (W - .5, 4.3), (4.9, 4.3), (W - 4.9, 4.3)):
-        truss(room, (u, v, 0), (u, v, 2.8))
-    truss(room, (.5, 4.3, 2.7), (W - .5, 4.3, 2.7))
-    for u0, u1 in ((.7, 1.9), (W - 1.9, W - .7)):
-        n = 9
-        for k in range(n):
-            a, b = u0 + (u1 - u0) * k / n, u0 + (u1 - u0) * (k + 1) / n
-            room.poly([(a, 4.45 + (k % 2) * .10, .05), (b, 4.45 + ((k + 1) % 2) * .10, .05), (b, 4.45 + ((k + 1) % 2) * .10, 2.6), (a, 4.45 + (k % 2) * .10, 2.6)], m.greenscreen)
-    for u in (5.0, 9.4):
-        room.b(u - .8, u + .8, 4.55, 4.62, 1.65, 2.55, m.black)
-        room.b(u - .77, u + .77, 4.62, 4.625, 1.68, 2.52, m.screen)
-    for u in (2.0, 3.24, 4.48, 5.72, 8.68, 9.92, 11.16, 12.4):
-        room.put('ban-may', u, 6.4, 0)
-        room.put('ghe-luoi', u, 7.2, room.rng.uniform(-.4, .4))
-        room.put('ban-may', u, 9.6, 0)
-        room.put('ghe-luoi', u, 10.4, room.rng.uniform(-.4, .4))
-    for u in (4.8, 6.04, 7.28, 8.52):
-        room.put('ban-may', u, 13.0, 0)
-        room.put('ghe-luoi', u, 13.75, room.rng.uniform(-.4, .4))
-    for k, s in enumerate((3.4, 5.0)):
-        room.poster('R', s + 3.6, 1.75, .8, 1.15, m.paper if k else m.red, 20 + k, m.black)
-    room.text('PHÒNG NGHIÊN CỨU XE TỰ HÀNH', 'B', 9.4, 2.5, 3.4, .20, m.ink)
-    room.splitac('L', 6.0, 2.45)
-    room.lamp(W / 2, 5.4, 15, 9)
-    room.lamp(W / 2, 11.0, 15, 9)
-    glassdoor(room, 'B', W - (35.7 - door), 1.4, 2.2)
-    room.view('co-khi-may-2', 2.7, 12.3, -.40, -.09)
-    room.done()
-    # Máy 3: trạm cơ điện tử trên sàn trắng, tường xanh nhạt, tranh công nghệ.
-    room = Room(group, m, 'co-khi-may-3', (-174.65, -160.3, 21.3, 35.7), F, H, 'E')
-    W, D = room.W, room.D
-    room.ground(m.carpet)
-    room.top(m.ceiling)
-    room.panels(3, 4, False)
-    for f in 'FLR':
-        room.on(f, 0, Wall(room, f).length, 0, H, 0, .008, m.bluewall)
-    room.b(1.2, W - 1.2, 3.4, 11.4, .004, .05, m.white)
-    for s, mats in ((3.6, (m.navy, m.tangerine, m.cream)), (6.6, (m.navy, m.sky, m.azure)), (9.0, (m.navy, m.azure, m.sky))):
-        w = 1.1 if s < 4 else .8
-        room.on('F', s - w, s + w, 1.35, 2.25, .008, .05, m.black)
-        room.on('F', s - w + .05, s + w - .05, 1.40, 2.20, .05, .054, mats[0])
-        for k in range(14):
-            a, r = k * 2.4, .06 + k * .018
-            room.disc('F', s + r * 1.6 * math.cos(a), 1.8 + r * math.sin(a), .035, .056, mats[1 + k % 2], 7)
-    for u, v, turn in ((3.0, 5.2, 0), (4.15, 5.2, 0), (5.3, 5.2, 0), (3.0, 9.2, math.pi), (4.15, 9.2, math.pi), (9.6, 9.0, math.pi), (10.75, 9.0, math.pi)):
-        room.put('tram-co', u, v, turn, .05)
-    room.put('tu-bao', 11.4, 5.4, 0, .05)
-    room.put('tram-co', 10.2, 5.4, 0, .05)
-    room.put('dieu-hoa-dung', W - .4, 1.6, math.pi / 2)
-    room.put('quat-dung', 7.4, 6.0, 2.0, .05)
-    for s in (4.6, 8.6):
-        for f in 'LR':
-            room.on(f, s - 1.3, s + 1.3, 1.0, 2.25, .01, .03, m.pale)
-            room.on(f, s - 1.35, s + 1.35, 2.25, 2.33, .01, .07, m.chrome)
-    for u in (5.6, 7.6, 9.6, 11.6):
-        room.put('ban-may', u, 12.8, math.pi)
-        room.put('ghe-luoi', u, 12.0, math.pi + .2)
-    room.b(7.8, 9.4, 11.5, 11.56, 1.9, 2.8, m.black)
-    room.b(7.83, 9.37, 11.49, 11.5, 1.93, 2.77, m.screen)
-    room.lamp(4.4, 7.0, 14, 9)
-    glassdoor(room, 'B', W - (door - 21.3), 1.4, 2.2)
-    room.view('co-khi-may-3', 6.4, 10.6, .38, -.12)
-    room.done()
-
-
 def truss(room, a, b, size=.12):
     """Thanh giàn thép đen bốn ống có đan chéo."""
     m = room.m
@@ -1898,10 +1655,35 @@ def sofa(room, cu, cv, a, kind):
     room.block(u - .36, u + .36, v - .36, v + .36, 0, .92)
 
 
+# ---------- Mã phòng của các xưởng ----------
+
+# Gắn mã để xưởng dựng tay cũng xuất hiện trong danh mục phòng.
+KNOWN = [
+    ('xuong-diesel', 'Xưởng Diesel', 'xuong', 'Xưởng thực tập', ''), ('xuong-xang', 'Xưởng động cơ xăng', 'xuong', 'Xưởng thực tập', ''), ('trong-xuong', 'Xưởng khung gầm', 'xuong', 'Xưởng thực tập', ''),
+    ('xuong-lanh', 'Xưởng nhiệt lạnh', 'xuong', 'Xưởng thực tập', ''), ('xuong-dong-son', 'Xưởng đồng sơn', 'xuong', 'Xưởng thực tập', ''), ('xuong-go', 'Xưởng gỗ', 'xuong', 'Xưởng thực tập', ''),
+    ('xuong-co-khi', 'Xưởng cơ khí', 'xuong', 'Khu E', ''), ('co-khi-may', 'Khuôn mẫu', 'xuong', 'Khu E', 'PHÒNG CÔNG NGHỆ KHUÔN MẪU'), ('khi-nen', 'Khí nén', 'lab', 'Khu E', 'PHÒNG KHÍ NÉN'),
+    ('day-chuyen', 'Chiết rót', 'lab', 'Khu E', 'DÂY CHUYỀN CHIẾT RÓT'), ('xuong-in', 'Xưởng in', 'xuong', 'Khu E', ''),
+]
+
+
+def known():
+    for key, code, kind, building, label in KNOWN:
+        x, y, z, yaw, pitch = views[key]
+        floor = 0 if y < 3.5 else round((y - 1.69) / 3.6)
+        classes.append([code, kind, building, floor, x, y, z, yaw, pitch, 1, label])
+
+
+def timber(group, m):
+    from campus_machines import woodshop
+    m.duct = surface('Ống gió bạc xưởng gỗ', (.56, .58, .60), .35, metal=.6)
+    room = Room(group, m, 'xuong-go', (70.24, 108.76, -290.76, -272.24), .05, 4.8, 'N')
+    woodshop(room, m)
+    room.done()
+
+
 def build(group, kit):
     m = Decor(kit)
     with moved(group, 0, -33):  # khớp độ dời của Khu B trong layout.json
-        rooms_b(group, m)
         library(group, m)
     diesel(group, m)
     gasoline(group, m)
@@ -1913,6 +1695,7 @@ def build(group, kit):
     pneumatic(group, m)
     bottling(group, m)
     printing(group, m)
-    studio(group, m)
+    timber(group, m)
     lounge(group, m)
+    known()
     return group, m

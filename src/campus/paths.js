@@ -10,8 +10,10 @@ const TILE = 32, TILES_X = Math.ceil(WIDTH / TILE), TILES_Z = Math.ceil(DEPTH / 
 /** Những gì nhớ cho mỗi trạng thái của một lần tìm. */
 const STATE = [['cost', Float32Array], ['height', Float32Array], ['from', Int32Array], ['stamp', Uint32Array], ['closed', Uint32Array]];
 /** Cao độ chia lớp mỏng hơn chiều cao người đi (1,75 m) để vế thang và nền ngay dưới nó không trùng một lớp. */
-const LAYERS = 18, STOREY = 1.7;
-const layer = height => Math.min(LAYERS - 1, Math.max(0, Math.floor(height / STOREY)));
+const LAYERS = 20, STOREY = 1.7;
+/** Hai lớp đầu dành cho tầng hầm Beehive (sàn ở −2,22 m). */
+const BELOW = 2;
+const layer = height => Math.min(LAYERS - 1, Math.max(0, Math.floor(height / STOREY) + BELOW));
 
 /** Đường và sân có sẵn trong bốn khu cũ (các khu mới ghi sẵn trong nen.json). */
 const OLD_PAVED = [
@@ -165,7 +167,8 @@ export class Paths {
       if (feet !== 0 || !plain[cell]) {
         const flat = ground.height(x, z, feet), free = Math.abs(flat - feet) < 0.02 && !ground.blocked(x, z, flat, CLEARANCE);
         if (feet === 0) plain[cell] = free && flat === 0 ? 1 : 2;
-        if (free) return flat;
+        // Đi chéo có thể lướt qua mép tường cạnh cửa nên xét thêm điểm giữa hai ô.
+        if (free && (feet === 0 && flat === 0 && plain[cell] === 1 || !ground.blocked((x0 + x) / 2, (z0 + z) / 2, flat, NARROW))) return flat;
       }
       const n = 3;
       let h = feet;
@@ -195,7 +198,7 @@ export class Paths {
         const h = open(nextCell, feet, x, z);
         if (h === null) continue;
         const next = layer(h) * CELLS + nextCell, at = slot(next);
-        const total = spent + SIZE * (di && dj ? 1.4142 : 1) * (paved[nextCell] || h > 0.02 ? 1 : GRASS);
+        const total = spent + SIZE * (di && dj ? 1.4142 : 1) * (paved[nextCell] || Math.abs(h) > 0.02 ? 1 : GRASS);
         if (settled(at, total)) continue;
         if (di && dj && (open(cell + di, feet, x, z) === null || open(cell + dj * WIDTH, feet, x, z) === null)) continue;
         mark(at, total, id, h);
@@ -240,7 +243,7 @@ export class Paths {
   }
 
   _clear(a, b, budget) {
-    const length = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.ceil(length / 0.25);
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.ceil(length / 0.1);
     let feet = a[1], spent = 0;
     for (let k = 1; k <= n; k++) {
       const x = a[0] + (b[0] - a[0]) * k / n, z = a[2] + (b[2] - a[2]) * k / n;
@@ -248,7 +251,7 @@ export class Paths {
       if (feet - h > DROP_LIMIT || Math.abs(h - (a[1] + (b[1] - a[1]) * k / n)) > 0.3 || this.ground.blocked(x, z, h, CLEARANCE)) return false;
       feet = h;
       const cell = Math.round((z - Z0) / SIZE) * WIDTH + Math.round((x - X0) / SIZE);
-      spent += length / n * (this.paved[cell] || h > 0.02 ? 1 : GRASS);
+      spent += length / n * (this.paved[cell] || Math.abs(h) > 0.02 ? 1 : GRASS);
     }
     return Math.abs(feet - b[1]) < 0.3 && spent <= budget * 1.02 + 0.3;
   }

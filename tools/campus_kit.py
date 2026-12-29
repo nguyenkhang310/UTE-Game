@@ -22,6 +22,9 @@ props = {}
 paved = []  # mặt đường và lối lát [x0, x1, z0, z1], dùng để tìm đường đi
 classes = []  # phòng đi vào được [mã, loại, tòa nhà, tầng, x, y, z, yaw, pitch, đèn sáng]
 sounds = []  # nguồn âm {type, position, half}
+lifts = []  # thang máy [{name, stops: [{label, title, doors}]}], xem campus_lifts.py
+pits = []  # chỗ đào xuống dưới mặt đất [x0, x1, z0, z1, đáy]
+seats = []  # chỗ ngồi không phải vật đặt lặp [x, sàn, z, hướng nhìn, cao mặt ghế]
 
 
 # ---------- Trợ giúp hình học ----------

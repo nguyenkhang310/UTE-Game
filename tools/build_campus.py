@@ -27,16 +27,24 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 from campus_mesh import Mesh, collection, foliage_material, noise, packed_image, strip, surface, tiled
 from campus_parts import OUT, ROOT, TALL, export, principled
-from campus_kit import (Kit, Side, aircon, classes, colliders, door, emissive, floors, gable, hip, lamp, lamps, lettering, level, moved, passes, paved,
-                        place, props, rng, sealed, sheet, shells, shutter, solid, sounds, span, start, views, window)
+from campus_kit import (Kit, Side, aircon, classes, colliders, door, emissive, floors, gable, hip, lamp, lamps, lettering, level, lifts, moved, passes, paved,
+                        pits, place, props, rng, sealed, seats, sheet, shells, shutter, solid, sounds, span, start, views, window)
+import campus_beehive as beehive
 import campus_front as front
 import campus_furniture as furniture
 import campus_garden as garden
+import campus_lounge as lounge
 import campus_rooms as rooms
+import campus_signs as signs
+import campus_store as store
 import campus_towers as towers
-import campus_upper as upper
 import campus_vehicles as vehicles
 import campus_zone_a as zone_a
+import campus_zone_b as zone_b
+import campus_labs as labs
+import campus_language as language
+import campus_machines as machines
+import campus_mechanical as mechanical
 
 # Tim đường Võ Văn Ngân theo ảnh vệ tinh; mặt đường dựng trong campus_front.street().
 STREET = [(x, z + 16) for x, z in front.STREET_N]
@@ -264,10 +272,23 @@ def ground():
     group = start('Nền và cảnh quan')
     kit = Kit()
     base = Mesh('Nền đất ngoài khuôn viên', group)
-    sheet(base, [(-2600, 2500, -.10), (2600, 2500, -.10), (2600, -2700, -.10), (-2600, -2700, -.10)], surface('Đất phố xám', (.10, .098, .09), .95))
+    soil = surface('Đất phố xám', (.10, .098, .09), .95)
+    def flat(mesh, x0, x1, z0, z1, h, mat):
+        sheet(mesh, [(x0, z1, h), (x1, z1, h), (x1, z0, h), (x0, z0, h)], mat)
+    def around(mesh, west, east, h, mat):  # dải đất ngang tòa Trung tâm, chừa chỗ đào hầm Beehive
+        (wa, wb), (ea, eb) = west, east
+        sheet(mesh, [(wa, -45.8, h), (-49.4, -45.8, h), (-49.4, -85.8, h), (wb, -85.8, h)], mat)
+        sheet(mesh, [(49.4, -45.8, h), (ea, -45.8, h), (eb, -85.8, h), (49.4, -85.8, h)], mat)
+        flat(mesh, -12.3, 12.3, -85.8, -74.6, h, mat)
+        flat(mesh, -12.3, 12.3, -48.5, -45.8, h, mat)
+    flat(base, -2600, 2600, -45.8, 2500, -.10, soil)
+    flat(base, -2600, 2600, -2700, -85.8, -.10, soil)
+    around(base, (-2600, -2600), (2600, 2600), -.10, soil)
     base.finish(noShadow=True)
     land = Mesh('Cỏ trong khuôn viên', group)
-    sheet(land, [(-277, 40, -.03), (205, 40, -.03), (208, -170, -.03), (150, -264, -.03), (98, -380, -.03), (-80, -380, -.03), (-80, -112, -.03), (-277, -112, -.03)], kit.lawn)
+    sheet(land, [(-277, 40, -.03), (205, 40, -.03), (206.23, -45.8, -.03), (-277, -45.8, -.03)], kit.lawn)
+    around(land, (-277, -277), (206.23, 206.8), -.03, kit.lawn)
+    sheet(land, [(-277, -85.8, -.03), (206.8, -85.8, -.03), (208, -170, -.03), (150, -264, -.03), (98, -380, -.03), (-80, -380, -.03), (-80, -112, -.03), (-277, -112, -.03)], kit.lawn)
     sheet(land, [(-277, 40, -.03), (-277, 84, -.03), (-205, 80, -.03), (-146, 75.4, -.03), (-90, 69, -.03), (-43, 62.8, -.03), (-36.2, 62, -.03), (-36.2, 40, -.03)], kit.lawn)
     land.finish(noShadow=True)
 
@@ -275,18 +296,17 @@ def ground():
     road = lambda *a, **k: rect_road(kit, roads, marks, *a, **k)
     road(131, 206, -89, -80.2, axis='x', gaps=[(131, 133)])
     road(-73, -64.3, -31.5, -23.4, axis='x', dash=None)
-    road(-64.3, -55.0, -377, -89, axis='z', gaps=[(-112.2, -103.8), (-216, -205), (-272.0, -266.0), (-343.4, -336.4)])
-    road(-55.0, -46.0, -343.4, -336.4, axis='x')
-    road(31.3, 64.3, -343.4, -336.4, axis='x', gaps=[(54.4, 64.3)])
-    road(54.4, 64.3, -336.4, -89, axis='z', gaps=[(-268.7, -260.5), (-215.5, -209), (-184.6, -180.2), (-167.2, -163.8), (-151, -141), (-122, -112), (-110, -98)])
-    road(54.4, 64.3, -378, -343.4, axis='z', gaps=[(-359, -354)])
+    road(-64.3, -55.0, -377, -89, axis='z', gaps=[(-112.2, -103.8), (-216, -205), (-272.0, -266.0), (-357.4, -350.4)])
+    road(-55.0, 64.3, -357.4, -350.4, axis='x', gaps=[(54.4, 64.3), (-35.0, -25.6), (-7.4, 13.8)])
+    road(54.4, 64.3, -350.4, -89, axis='z', gaps=[(-268.7, -260.5), (-215.5, -209), (-184.6, -180.2), (-167.2, -163.8), (-151, -141), (-122, -112), (-110, -98)])
+    road(54.4, 64.3, -378, -357.4, axis='z')
     road(27.8, 54.4, -268.7, -262.5, axis='x', dash='white')
     garden.rear_road(kit, roads, marks, zebra)
     road(64.3, 124.8, -215.5, -209, axis='x', gaps=[(66, 70)])
     road(64.3, 124.8, -267, -260.5, axis='x', gaps=[(94, 98)])
     road(124.8, 131, -267, -89, axis='z', gaps=[(-267, -260.5), (-242, -234), (-215.5, -209), (-150, -142)])
     road(-207, -200, -23.4, 82, axis='z', dash='white', gaps=[(10, 19), (58, 66)])
-    for x, z, w, along in [(59.35, -94.2, 9.4, 'x'), (59.35, -206.3, 9.4, 'x'), (59.35, -333, 9.4, 'x'), (59.35, -113.4, 9.4, 'x'), (-59.65, -115.6, 8.4, 'x'),
+    for x, z, w, along in [(59.35, -94.2, 9.4, 'x'), (59.35, -206.3, 9.4, 'x'), (59.35, -347, 9.4, 'x'), (59.35, -113.4, 9.4, 'x'), (-59.65, -115.6, 8.4, 'x'),
                            (127.9, -92.4, 5.8, 'x'), (69, -212.2, 6, 'z'), (69, -263.7, 6, 'z'), (-203.5, 74, 6.4, 'x'), (-203.5, -20.2, 6.4, 'x')]:
         zebra(kit, marks, x, z, w, 2.7, along)
     roads.finish(noShadow=True)
@@ -294,8 +314,8 @@ def ground():
 
     walks = Mesh('Vỉa hè, sân lát và lối vườn', group)
     for x0, x1, z0, z1, mat, h in [
-        (64.4, 66.6, -209, -89.1, kit.paver, .052), (64.4, 66.6, -260.5, -215.6, kit.paver, .052), (64.4, 66.6, -336, -267.1, kit.paver, .052),
-        (52.2, 54.3, -262.4, -110.1, kit.paver, .052), (52.2, 54.3, -97.9, -89.1, kit.paver, .052), (52.2, 54.3, -336, -268.8, kit.paver, .052),
+        (64.4, 66.6, -209, -89.1, kit.paver, .052), (64.4, 66.6, -260.5, -215.6, kit.paver, .052), (64.4, 66.6, -350, -267.1, kit.paver, .052),
+        (52.2, 54.3, -262.4, -110.1, kit.paver, .052), (52.2, 54.3, -97.9, -89.1, kit.paver, .052), (52.2, 54.3, -350, -268.8, kit.paver, .052),
         (31.4, 52.1, -149.4, -113.2, kit.concrete, .085),
         (25.5, 54.3, -184.4, -180.4, kit.concrete, .046), (26.6, 29.8, -262.4, -184.4, kit.concrete, .044), (50.6, 54.3, -167.0, -164.0, kit.concrete, .05),
         (-54.9, -50.6, -216.0, -205.0, kit.paver, .05), (-53.4, -50.6, -194.6, -190.6, kit.paver, .05), (-54.9, -52.4, -205.0, -144.0, kit.paver, .05), (-54.9, -52.4, -266.0, -216.0, kit.paver, .05),
@@ -304,7 +324,7 @@ def ground():
         (66.7, 124.7, -152, -140, kit.concrete, .03), (66.7, 76, -188.4, -152, kit.concrete, .03), (120, 124.7, -188.4, -152, kit.concrete, .03),
         (66.7, 124.7, -218.9, -215.6, kit.concrete, .03), (92.2, 98.8, -260.4, -218.9, kit.concrete, .03), (121.2, 124.7, -260.4, -218.9, kit.concrete, .03),
         (66.7, 131, -271, -267.1, kit.concrete, .03), (131.1, 204, -94.8, -89.1, kit.concrete, .03), (131.1, 137.8, -204, -94.8, kit.concrete, .03),
-        (-4, 54.3, -359, -344, kit.concrete, .03), (-213.4, -207.1, -18, 56, kit.concrete, .03), (-199.9, -120, 9.6, 19, kit.concrete, .03),
+        (-4, 54.3, -361.0, -357.5, kit.concrete, .03), (-213.4, -207.1, -18, 56, kit.concrete, .03), (-199.9, -120, 9.6, 19, kit.concrete, .03),
         (-199.9, -128, 37.4, 40, kit.paver, .036), (-199.9, -156, 58, 66, kit.concrete, .03), (-158.6, -114, -6.4, 37.4, kit.paver, .036), (-116, -76.5, 3.6, 38.6, kit.paver, .034),
         (152, 158.8, -80, 10, kit.asphalt, .01), (158.8, 200, -80.1, 10, kit.concrete, .028),
     ]:
@@ -321,7 +341,7 @@ def ground():
     walks.finish(noShadow=True)
 
     litter = Mesh('Đất rừng cây dãy A và Khu F', group)
-    woods = [(31.6, 52.1, -262, -186, []), (36.0, 52.1, -335, -270, []), (67.5, 124, -110.5, -90.5, [(70, 122, -112, -111)]),
+    woods = [(31.6, 52.1, -262, -186, []), (36.4, 51.8, -348.6, -270, [(30, 40, -316, -308)]), (67.5, 124, -110.5, -90.5, [(70, 122, -112, -111)]),
              (-78.6, -65.4, -376, -141, []), (-35.6, -23.0, -247, -180, [(-36, -18, -213, -207.4), (-36, -18, -239.6, -234.8)]), (132, 137.5, -258, -206, [])]
     for x0, x1, z0, z1, _ in woods:
         span(litter, x0, x1, z0, z1, -.05, -.004, kit.litter)
@@ -354,7 +374,7 @@ def ground():
         place('dau', -53.6, z, z, .9, .24)
     for x, z, yaw in ((-53.7, -218.6, math.pi / 2), (-53.7, -202.6, math.pi / 2), (-26.0, -205.6, 0), (-26.0, -214.8, math.pi)):
         place('ghe', x, z, yaw, 1, .5)
-    for z in np.arange(-330, -112, 11):
+    for z in np.arange(-346, -112, 11):
         if not (-152 < z < -140 or -218 < z < -206 or -271 < z < -258 or -188 < z < -161):
             place('bang' if rng.random() < .4 else 'su', 53.2, z, z, .72 if rng.random() < .5 else .9, .2)
     for z in np.arange(-204, -96, 9):
@@ -439,8 +459,8 @@ def ground():
         street_lamp(x, -89.8, -math.pi / 2)
     for z in (-240, -196, -160, -124):
         street_lamp(131.9, z, math.pi)
-    for x, z, yaw in [(82, -208, math.pi / 2), (108, -208, math.pi / 2), (84, -259.6, math.pi / 2), (112, -259.6, math.pi / 2), (36, -335.4, math.pi / 2), (10, -345, math.pi / 2),
-                      (-199, 35, math.pi), (-199, -6, math.pi), (-199, 52, math.pi), (-199, 70, math.pi), (52.6, -344.3, math.pi), (156, -40, 0), (156, 4, 0), (30.7, -131, 0), (52.4, -124, math.pi), (52.4, -142, math.pi)]:
+    for x, z, yaw in [(82, -208, math.pi / 2), (108, -208, math.pi / 2), (84, -259.6, math.pi / 2), (112, -259.6, math.pi / 2), (36, -349.6, math.pi / 2), (21, -349.6, math.pi / 2), (-20, -349.6, math.pi / 2), (-44, -349.6, math.pi / 2),
+                      (-199, 35, math.pi), (-199, -6, math.pi), (-199, 52, math.pi), (-199, 70, math.pi), (156, -40, 0), (156, 4, 0), (30.7, -131, 0), (52.4, -124, math.pi), (52.4, -142, math.pi)]:
         street_lamp(x, z, yaw)
     for z in (-256, -236, -220, -204, -190):
         garden_lamp(30.6, z)
@@ -541,10 +561,6 @@ def f1(kit, decor, group):
     span(detail, x0 + 17.8, x0 + 26.2, z0 + 11.85, z0 + 13.2, 1.42, 1.5, kit.slate)
     solid(x0 + 17.8, x0 + 26.2, z0 + 11.85, z0 + 13.2, 0, 1.5)
     back = Side((x0, x1, z0, z0 + 9.3), 'S')
-    for u in (14.5, 17.2):
-        back.box(detail, u - .75, u + .75, 0, .05, .3, 2.6, kit.steel)
-        back.box(detail, u - .015, u + .015, .05, .06, .3, 2.6, kit.dark)
-        back.box(detail, u + .95, u + 1.08, 0, .03, 1.4, 1.65, kit.room[1])
     for u in (37,):
         door(kit, detail, back, u, 1.7, 2.4, .3)
     for u in (6, 14, 22, 30, 38):
@@ -562,7 +578,10 @@ def f1(kit, decor, group):
     detail.finish()
     sign = Side((x0 + 12, x1 - 12, z0, z1 + 5.2), 'S')
     lettering(group, 'TÒA NHÀ F1', sign, 10, .06, 4.95, 7.5, .78, kit.gold, kit.bold)
-    lettering(group, 'KHOA ĐÀO TẠO CHẤT LƯỢNG CAO', back, 22, .08, 3.35, 7.2, .34, kit.letter, kit.bold)
+    board = Mesh('Tòa nhà F1 · biển khoa', group)
+    signs.board(board, back, 22.6, .06, 3.05, 'vp-fae', width=4.4, back=kit.white, lit=True)
+    signs.board(board, back, 27.6, .06, 2.75, 'logo-truong', height=1.3, back=kit.white)
+    board.finish()
     views['f1'] = [98, 1.69, -141.5, 0, .22]
 
 
@@ -739,7 +758,7 @@ def dormitory(kit, group):
     lettering(group, 'KÝ TÚC XÁ D', Side((x0, x1, z0, z1 + .05), 'S'), 24, .02, fh + .21 + .02, 4.2, .26, kit.red, kit.bold)
     for u in (8, 24, 40):
         lamp(x0 + u, 2.8, z1 - .9, 15, 9, 'd9ecff')
-    views['ktx'] = [24, 1.69, -314.5, 0, .10]
+    views['ktx'] = [14.4, 1.69, -316.2, -.3, .16]
 
 
 def shelter(kit, group):
@@ -913,43 +932,7 @@ def sawtooth_hall(kit, decor, group, name, rect, bays, roofs, eave, front, wide=
 
 
 def south_e(kit, decor, group):
-    """Các khối phía nam Khu E theo ảnh vệ tinh: nhà trắng bảy tầng, xưởng nhỏ, dãy nhà ven đường."""
-    rect = (-194, -160, 21, 36)
-    x0, x1, z0, z1 = rect
-    mesh, detail = Mesh('Khối nhà trắng bảy tầng Khu E', group), Mesh('Khối nhà trắng Khu E · cửa và lam', group)
-    fh, storeys = 3.5, 7
-    top = fh * storeys
-    towers.white_floors(group, decor)
-    span(mesh, *rect, -.03, .05, kit.concrete)
-    for face in 'NSEW':  # tầng trệt là lớp vỏ có cửa thật để vào phòng thực hành
-        side = Side(rect, face)
-        if face in 'NS':
-            spots = [1.9 + i * 3.78 for i in range(9)]
-            holes = [(u - 1.2, u + 1.2, 0, 2.6, 'cua') if face == 'N' and i == 4 else (u - 1.25, u + 1.25, .95, 2.6, 'kinh') for i, u in enumerate(spots)]
-        else:
-            holes = [(u - .65, u + .65, 1.1, 2.5, 'kinh') for u in (3.4, 11.6)]
-        rooms.openwall(mesh, decor, side, fh - .3, holes, kit.white, decor.plain, thick=.28, tall=(0, fh - .3))
-    span(mesh, -178.5, -175.5, 19.6, 21, 2.75, 2.9, kit.white)
-    level(-178.3, -175.7, 20.6, 21.4, .06)
-    span(mesh, x0 - .25, x1 + .25, z0 - .25, z1 + .25, top, top + .9, kit.plaster)
-    span(mesh, x0 + 6, x0 + 15, z0 + 3, z1 - 3, top + .9, top + 4.2, kit.white)
-    for f in range(storeys):
-        h = f * fh
-        for face in 'NS':
-            side = Side(rect, face)
-            side.box(mesh, 0, side.length, 0, .5, h + fh - .35, h + fh - .12, kit.plaster)
-        for face in 'EW':
-            side = Side(rect, face)
-            for u in ((3.4, 11.6) if face == 'E' else (11.6,)) if f else ():
-                window(kit, detail, side, u, h + 1.1, 1.3, 1.4, lit=.08)
-            if face == 'E':
-                side.box(detail, 6.6, 8.4, .01, .06, h + .4, h + fh - .3, kit.pane(.35, kit.dark))
-    for i in range(10):
-        side = Side(rect, 'S')
-        side.box(mesh, i * 3.78 - .2, i * 3.78 + .2, 0, .55, 0, top, kit.white)
-    mesh.finish()
-    detail.finish()
-    lamp(-177, 3.4, 18.6, 24, 12)
+    """Các khối phía nam Khu E theo ảnh vệ tinh: xưởng nhỏ, dãy nhà ven đường. Tòa E5 nằm trong campus_language.py."""
     hollow(kit, decor, group, 'Xưởng in mái xanh ngọc', (-192, -182, -13, 9), 4.4, 1.5, kit.mint, kit.plaster, decor.plain, along='z',
            doors=[('W', 17, 3.0, 2.6)], sign='XƯỞNG IN', sign_face='W', windows=(1.4, 1.5, 2.2))
     shed = Mesh('Nhà kho mái xanh dương', group)
@@ -1005,7 +988,7 @@ def zone_f():
     hollow(kit, decor, group, 'Xưởng nhiệt - điện lạnh', (70, 92, -257, -219), 5.2, 2.2, kit.zinc, kit.white, decor.plain, along='z',
            doors=[('E', 12, 3.8, 3.4), ('E', 27, 3.8, 3.4)], sign='XƯỞNG NHIỆT - ĐIỆN LẠNH', sign_face='E')
     views['xuong-oto'] = [95.4, 1.69, -240, -math.pi / 2, .02]
-    workshop(kit, group, 'Xưởng thực tập gỗ', (70, 109, -291, -272), 4.9, 2.2, kit.mint, kit.plaster, doors=[('S', 9, 3.6), ('S', 28, 3.6)], sign='XƯỞNG THỰC TẬP GỖ')
+    hollow(kit, decor, group, 'Xưởng thực tập gỗ', (70, 109, -291, -272), 4.9, 2.2, kit.mint, kit.plaster, decor.sheet, doors=[('S', 9, 3.6, 3.4), ('S', 28, 3.6, 3.4)], sign='XƯỞNG THỰC TẬP GỖ')
     hollow(kit, decor, group, 'Xưởng đồng sơn', (113, 129, -291, -272), 4.8, 1.9, kit.mint, kit.brick, decor.sheet, doors=[('S', 8, 4, 3.6)], sign='XƯỞNG ĐỒNG SƠN')
     workshop(kit, group, 'Khoa Cơ khí Động lực', (139, 149, -240, -206), 6.4, 1.7, kit.mint, kit.white, along='z', doors=[], sign='KHOA CƠ KHÍ ĐỘNG LỰC', sign_face='W', windows=1.2)
     workshop(kit, group, 'Khu thực hành xây dựng', (139, 178, -197, -96), 7.6, 3.6, kit.mint, kit.zinc, along='z', doors=[('S', 12, 5), ('S', 27, 5), ('W', 30, 5), ('W', 70, 5)], sign='KHU THỰC HÀNH XÂY DỰNG')
@@ -1340,12 +1323,31 @@ def prototypes():
 
 def interiors():
     group, decor = rooms.build(start('Nội thất'), Kit())
-    upper.build(group, decor)  # lầu trên Khu B, C và mã của các phòng có sẵn
     return group
 
 
 def khu_a():
     return zone_a.build(start('Khu A'), Kit())
+
+
+def khu_bc():
+    return zone_b.build(start('Khu B và C'), Kit())
+
+
+def co_khi():
+    return mechanical.build(start('Khoa Cơ khí'), Kit())
+
+
+def vien_ngon_ngu():
+    return language.build(start('Viện Phát triển Ngôn ngữ'), Kit())
+
+
+def cellar():
+    return beehive.build(start('Beehive'), rooms.Decor(Kit()))
+
+
+def shops():
+    return store.build(start('Tòa siêu thị sinh viên'), rooms.Decor(Kit()))
 
 
 def mat_tien():
@@ -1395,7 +1397,7 @@ def flatten(group):
 
 def save(name, objects, triangles):
     export(OUT / f'{name}.glb', objects)
-    data = {'offset': [0, 0], 'colliders': colliders, 'floors': floors, 'lamps': lamps, 'views': views, 'sounds': sounds, 'landmarks': [], 'props': props, 'paved': paved, 'rooms': shells, 'classes': classes, 'passes': passes, 'sealed': sealed}
+    data = {'offset': [0, 0], 'colliders': colliders, 'floors': floors, 'lamps': lamps, 'views': views, 'sounds': sounds, 'landmarks': [], 'props': props, 'paved': paved, 'rooms': shells, 'classes': classes, 'passes': passes, 'sealed': sealed, 'lifts': lifts, 'pits': pits, 'seats': seats}
     floors.sort(key=lambda f: (f[1] - f[0]) * (f[3] - f[2]))
     (OUT / f'{name}.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':'), default=float), encoding='utf8')
     print(f'[khuôn viên] {name}: {len(objects)} lưới, {triangles:,} tam giác, {(OUT / (name + ".glb")).stat().st_size / 1e6:.1f} MB, '
@@ -1423,9 +1425,9 @@ def assemble():
     scene.unit_settings.system = 'METRIC'
     layers = {}
     protos = {}
-    for name in ('nen', 'khu-f', 'trung-tam', 'mat-tien', 'khu-a', 'khu-b', 'khu-e', 'noi-that', 'mau'):
+    for name in ('nen', 'khu-f', 'trung-tam', 'mat-tien', 'khu-a', 'khu-b', 'khu-e', 'noi-that', 'ham', 'quan', 'khu-bc', 'co-khi', 'vien-ngon-ngu', 'mau'):
         group = collection({'nen': '01 · Nền, đường và cảnh quan', 'khu-f': '02 · Khu F, xưởng, ký túc xá', 'trung-tam': '03 · Tòa nhà Trung tâm', 'mat-tien': '03 · Mặt trước, dãy A1–A5', 'khu-a': '04 · Khu A',
-                            'khu-b': '05 · Khu B, C, D và miếu', 'khu-e': '06 · Khu E', 'noi-that': '10 · Nội thất lớp học và xưởng', 'mau': '08 · Vật mẫu'}[name])
+                            'khu-b': '05 · Vườn miếu và Thư viện', 'khu-bc': '05 · Khu B và C', 'co-khi': '06 · Khoa Cơ khí', 'vien-ngon-ngu': '06 · Viện Phát triển Ngôn ngữ (E5)', 'khu-e': '06 · Khu E', 'noi-that': '10 · Nội thất lớp học và xưởng', 'ham': '11 · Tầng hầm Beehive', 'quan': '12 · Tòa siêu thị, Synary, Thành Đạt', 'mau': '08 · Vật mẫu'}[name])
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(OUT / f'{name}.glb'))
         for ob in set(bpy.data.objects) - before:
@@ -1438,7 +1440,7 @@ def assemble():
     for mesh in bpy.data.meshes:
         tidy(mesh)
     placed = collection('07 · Cây, đèn, xe đặt lặp')
-    for part in ('nen', 'khu-f', 'mat-tien', 'khu-a', 'noi-that'):
+    for part in ('nen', 'khu-f', 'trung-tam', 'mat-tien', 'khu-a', 'khu-b', 'khu-e', 'noi-that', 'ham', 'quan', 'khu-bc', 'co-khi', 'vien-ngon-ngu'):
         for kind, spots in json.loads((OUT / f'{part}.json').read_text(encoding='utf8')).get('props', {}).items():
             for x, z, yaw, scale, *rise in spots:
                 for source in protos.get(kind, []):
@@ -1494,10 +1496,13 @@ if __name__ == '__main__':
         elif task == 'mau':
             made = prototypes()
             furniture.build(made)
+            lounge.build(made)
+            labs.build(made)
+            machines.build(made)
             items = [ob for ob in made.objects if ob.type == 'MESH']
             clash = {ob['proto'] for ob in items if ob.get('indoor')} & {ob['proto'] for ob in items if not ob.get('indoor')}
             assert not clash, f'Trùng tên vật mẫu trong nhà và ngoài trời: {clash}'
             save('mau', items, sum(len(ob.data.polygons) for ob in items))
         else:
-            made = {'nen': ground, 'mat-tien': mat_tien, 'khu-a': khu_a, 'khu-f': zone_f, 'noi-that': interiors}[task]()
+            made = {'nen': ground, 'mat-tien': mat_tien, 'khu-a': khu_a, 'khu-f': zone_f, 'noi-that': interiors, 'ham': cellar, 'quan': shops, 'khu-bc': khu_bc, 'co-khi': co_khi, 'vien-ngon-ngu': vien_ngon_ngu}[task]()
             save(task, *flatten(made))

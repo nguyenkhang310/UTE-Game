@@ -12,6 +12,8 @@ import random
 import numpy as np
 
 from campus_halls import Hall, finishes
+from campus_lifts import gate, shaft
+import campus_signs as signs
 from campus_kit import Side, badge, emissive, lamps, lettering, level, props, sheet, solid, span
 from campus_mesh import Mesh, noise, packed_image, surface, tiled
 from campus_rooms import limewash, pattern
@@ -27,6 +29,7 @@ TOP = BASE + FLOORS * RISE
 A1 = (-66.35, -63.65)  # hành lang ngang tháp, nối hai sân trong ở cả ba tầng A1
 GLASS = (-61.10, -58.15)  # khoảng thông từ sảnh thang máy ra hành lang trong
 HALL = -68.6  # mặt trước dãy phòng A1 tầng 2; từ đây ra tới GLASS là sảnh chờ thông hai sân trong
+BELOW = 1.34  # đáy sàn trệt phía trên hầm Beehive
 CORE, CLEAR = 5.4, 2.95  # nửa bề ngang lõi thang máy và chiều cao thông thủy của vách kính
 # Tên phòng ghi từ đầu hồi vào phía tháp. WC là nhà vệ sinh, không có trên sơ đồ.
 PLAN = {
@@ -43,6 +46,9 @@ OFFICES = [
     [('A1-401', 'ĐÀO TẠO SAU ĐẠI HỌC'), ('A1-402', 'PHÒNG QUAN HỆ DOANH NGHIỆP'), ('A1-403', 'KHOA KHOA HỌC ỨNG DỤNG'), ('A1-404', 'KHOA KHOA HỌC ỨNG DỤNG'), ('A1-405', 'KHOA KHOA HỌC ỨNG DỤNG'),
      ('A1-406', 'PHÒNG HỢP TÁC VÀ PHÁT TRIỂN ĐÀO TẠO'), ('A1-407', 'PHÒNG HỢP TÁC VÀ PHÁT TRIỂN ĐÀO TẠO')],
 ]
+
+# Biển có phù hiệu của từng khoa, lấy trong assets/bien-khoa.png.
+FACULTY = {'KHOA KINH TẾ': 'vp-kinh-te', 'KHOA CÔNG NGHỆ THÔNG TIN': 'vp-cntt', 'KHOA KHOA HỌC ỨNG DỤNG': 'vp-khud'}
 
 
 def hexes(name, base, seam, across, rough):
@@ -97,6 +103,16 @@ class Wing(Hall):
     louvred = ()
     rails = ('lan-can-thep', 'lan-can-thep-ngan')
 
+    def plate(self, i, x0, x1, z0, z1, **options):
+        """Sàn trệt nằm trên hầm Beehive chỉ dày bằng bản sàn; ngoài phạm vi hầm vẫn đặc tới đất."""
+        if i:
+            return super().plate(i, x0, x1, z0, z1, **options)
+        cuts = [x0, *(v for v in (-49.4, 49.4) if x0 < v < x1), x1]
+        for a, b in zip(cuts, cuts[1:]):
+            self.under = BELOW if abs(a + b) / 2 < 49.4 else -.05
+            super().plate(i, a, b, z0, z1, **options)
+        self.under = BELOW
+
     def edge(self, i, xa, za, xb, zb, *, rail=True):
         h, t = self.h(i), .07
         a, b, c, d = min(xa, xb), max(xa, xb), min(za, zb), max(za, zb)
@@ -138,6 +154,7 @@ def wing(group, m, s):
     X = lambda a, b: (min(s * a, s * b), max(s * a, s * b))
     outer = 'W' if s < 0 else 'E'
     hall = Wing(group, m, front.lower(), f'Dãy {front} và {rear}', base=BASE, rise=RISE, walls=m.trim, lit=.36, seed=s)
+    hall.under = BELOW
     body, fine = hall.body, hall.fine
 
     def plan(names):
@@ -177,7 +194,7 @@ def wing(group, m, s):
                 rects.append((*X(END - 1.9, END), N0, S3))
         closed = [(*X(STAIR, LIFT), S2, S1), (*X(STAIR, LIFT), N2, N1), (*X(END, END + 1), N3, N0), (*X(END, END + 1), S3, S0), (*X(EDGE - 1, EDGE), N3, S0)]
         entries = [(*X(EDGE, STAIR), S2 - .1, S2 + .1), (*X(EDGE, STAIR), N1 - .1, N1 + .1), (*X(EDGE, STAIR), -51.7, -51.5), (*X(EDGE, STAIR), -81.0, -80.8)]
-        hall.region(i, rects, holes=wells if i else [], closed=closed, entries=entries, rails=i > 0)
+        hall.region(i, rects, holes=wells, closed=closed, entries=entries, rails=i > 0)
         if i == 0:
             hall.region(0, [(*X(EDGE, END), N0, S3)], holes=[(*X(END - 3.4, END), -68.2, -64.2)], tile=m.atrium)
             for z in (-68.2, -64.2):
@@ -188,6 +205,9 @@ def wing(group, m, s):
                     span(body, lo, hi, z - .07, z + .07, h - .3, h + .88, m.trim)
                     fine.tube([(lo, -z, h + 1.03), (hi, -z, h + 1.03)], .028, kit.steel, 6)
                     solid(lo, hi, z - .07, z + .07, 0, h + 1.06)
+        if i == 0:  # vế xuống Beehive nằm cạnh vế lên
+            hall.ustair(-1, wells[0], 'N', up='L' if s < 0 else 'R', sides=('wall', 'wall', 'wall'), mat=m.curbstone)
+            hall.ustair(-1, wells[1], 'S', up='R' if s < 0 else 'L', sides=('wall', 'wall', 'wall'), mat=m.curbstone)
         if i < FLOORS - 1:
             hall.ustair(i, wells[0], 'N', up='L' if s < 0 else 'R', sides=('wall', 'wall', 'wall'), cap=i == FLOORS - 2, mat=m.curbstone)
             hall.ustair(i, wells[1], 'S', up='R' if s < 0 else 'L', sides=('wall', 'wall', 'wall'), cap=i == FLOORS - 2, mat=m.curbstone)
@@ -216,9 +236,9 @@ def wing(group, m, s):
     # Tường sát tháp: tầng sảnh để trống cả đoạn sảnh chờ, hai tầng trên chừa cửa hành lang A1.
     lo, hi = X(EDGE - .06, EDGE + .06)
     doors = [((HALL, GLASS[1]), BASE, CLEAR), (A1, hall.h(1), 2.56), (A1, hall.h(2), 2.56), ((S1, S0), BASE, 2.56)]
-    marks = sorted({N3, S0} | {z for pair, _, _ in doors for z in pair})
+    marks = sorted({N3, S0, -74.6, -48.5} | {z for pair, _, _ in doors for z in pair})
     for z0, z1 in zip(marks, marks[1:]):
-        bottom = 0
+        bottom = 1.32 if -74.7 < (z0 + z1) / 2 < -48.4 else 0  # dưới đó là hầm Beehive
         for h, tall in [(h, tall) for pair, h, tall in doors if pair[0] - .01 <= z0 and z1 <= pair[1] + .01]:
             if h - .02 > bottom:
                 span(body, lo, hi, z0, z1, bottom, h - .02, m.trim)
@@ -350,6 +370,14 @@ def wing(group, m, s):
     span(tower, x0 + .8, x1 - .8, z1 - .72, z1 - .68, 1.8, 3.9, kit.room[1])
     lamps.append([round((x0 + x1) / 2, 2), 3.6, round(z1 + .9, 2), 16, 9, 'cfe6ff'])
     solid(x0 - .1, x1 + .1, z0, z1 + .1, 0, high)
+    inner = Side((x0, x1, z0, z1), 'E' if s < 0 else 'W')  # cửa thang mở ra hiên trước của từng tầng
+    stops = []
+    for i in range(FLOORS):
+        names = [name for name in PLAN[front][i] if name != 'WC']
+        span(tower, *((x1 - .02, x1 + .07) if s < 0 else (x0 - .07, x0 + .02)), -48.1, S0 - .1, hall.h(i), hall.h(i) + 3.3, m.trim)
+        door = gate(tower, m, inner, 1.85 if s < 0 else 2.0, hall.h(i), v=.075, sign=i == 0)
+        stops.append((str(i + 1), f'{"Tầng trệt" if i == 0 else f"Tầng {i + 1}"} · {names[0]} đến {names[-1]}', [door]))
+    shaft(f'dãy {front}', stops)
     face = Side((x0, x1, z0, z1), 'S')
     lettering(group, 'HCM-UTE', face, face.length / 2, .05, 11.9, 1.9, .34, m.name, kit.bold)
     disc = Side((x0, x1, z0, z1), outer)
@@ -380,7 +408,7 @@ def wing(group, m, s):
             side.block(a, b, -.05, .1, 0, BASE)
             u = a + 1.6
             while u < b - 1.6:  # cửa sổ tầng hầm
-                side.box(fine, u - .8, u + .8, .06, .10, .35, 1.05, kit.glass)
+                side.box(fine, u - .8, u + .8, .06, .10, .35, 1.05, kit.pane(.42) if side is not end else kit.glass)
                 side.box(fine, u - .86, u + .86, .06, .12, 1.05, 1.12, kit.frame)
                 side.box(fine, u - .86, u + .86, .06, .12, .28, .35, kit.frame)
                 u += 4.9
@@ -562,13 +590,16 @@ def waiting(group, m, hall, ceiling):
 def tower(group, m):
     """Ba tầng A1 trong tháp: phòng ban và văn phòng khoa, hành lang nối hai sân trong."""
     hall = Wing(group, m, 'a1', 'Tháp A1', base=BASE, rise=RISE, walls=m.trim, lit=.5, seed=7)
+    hall.under = BELOW
     half, back, z1 = 11.45, -74.75, A1[1]
+    lift_doors = {}
     for i, names in enumerate(OFFICES):
         h, z0 = hall.h(i), A1[0] if i else HALL
         wide = half + .3 if i else CORE  # tầng sảnh chỉ còn lõi thang máy, hai bên thông ra sảnh trước
         step = 2 * half / len(names)
         rooms = [(round(-half + k * step, 3), round(-half + (k + 1) * step, 3), code, 'out', 'giao-dich' if i == 0 else 'van-phong') for k, (code, _) in enumerate(names)]
         hall.titles = dict(names)
+        hall.boards = {code: FACULTY[title] for code, title in names if title in FACULTY}
         hall.row(i, (-half, half, back, z0), 'S', rooms, building='Tháp A1', floor_name=i + 1, door=1.5 if i == 0 else 1.2)
         # Nền trời tối sau cửa sổ vì mặt sau tháp ốp kín bên ngoài.
         span(hall.fine, -half, half, back - .10, back - .06, h + .1, h + 3.0, m.kit.dark)
@@ -587,16 +618,23 @@ def tower(group, m):
                 span(hall.body, lo, hi, a, b, h, h + 2.56, m.kit.frame)
             span(hall.body, lo, hi, z0, z1, h + 2.48, h + 2.58, m.kit.frame)
         board = Side((-half, half, z1 - .10, z1), 'N')
-        for k in range(3) if i else (1,):  # bảng tin trên tường đối diện phòng
+        if i:  # ba cửa thang máy trên tường lưng sảnh, thẳng với cửa ở tầng trệt
+            lift_doors[i] = [gate(hall.fine, m, board, half + x, h, sign=x == 0) for x in (2.51, 0, -2.51)]
+        for k in (0, 2) if i else (1,):  # bảng tin trên tường đối diện phòng
             u = half + (k - 1) * 6.4
             board.box(hall.fine, u - 1.15, u + 1.15, 0, .03, h + 1.25, h + 2.25, m.kit.steel)
             board.box(hall.fine, u - 1.10, u + 1.10, .03, .034, h + 1.30, h + 2.20, m.azure)
             for q in range(7):
                 a, y = u - .88 + (q % 4) * .55 + hall.rng.uniform(-.05, .05), h + 1.40 + (q // 4) * .42 + hall.rng.uniform(-.02, .02)
                 board.box(hall.fine, a, a + .21, .034, .037, y, y + .30, m.paper)
-        for x in (-8.4, -2.8, 2.8, 8.4) if i else (-3.6, 3.6):
+        for x in () if i else (-4.25, 4.25):  # phù hiệu trường hai bên cửa thang máy
+            signs.board(hall.fine, board, half + x, .03, h + 1.95, 'logo-truong', height=.95, back=m.white, frame=m.chrome)
+        for x in (-8.6, 8.6) if i else (-3.6, 3.6):
             props.setdefault('ghe-cho', []).append([round(x, 2), round(z1 - .48, 2), 0, 1, round(h, 3)])
             solid(x - 1.05, x + 1.05, z1 - .8, z1 - .1, h, h + .9)
+    front_doors = lambda floor: [[x, round(floor, 3), -61.15, round(math.pi, 4)] for x in (-2.51, 0, 2.51)]
+    shaft('Trung tâm', [('B', 'Tầng hầm · Beehive', front_doors(BASE - RISE)), ('1', 'Tầng trệt · sảnh chính', front_doors(BASE)),
+                        ('2', 'Tầng 2 · A1-301 đến A1-307', lift_doors[1]), ('3', 'Tầng 3 · A1-401 đến A1-407', lift_doors[2])])
     hall.finish()
 
 

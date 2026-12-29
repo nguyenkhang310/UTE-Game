@@ -8,6 +8,8 @@ const NEAR_LEAF = 58;
 const INDOOR = { near: 12, far: 40, room: 46, shade: 26 };
 // Nhà nhiều tầng: tầng trên khuất sau sàn, tầng dưới chỉ thấy loáng thoáng qua cửa sổ. Cao hơn HIGH thì chỉ còn mặt kính.
 const STOREY = 2.4, BELOW = 24, ROOM_OFF = 30, HIGH = 12;
+// Tầng hầm chỉ lộ ra quanh các buồng thang; từ dưới hầm cũng chỉ thấy được phần nhà ngay trên đầu thang.
+const CELLAR = 11, OUTSIDE = 26;
 /** Cạnh ô gom vật đặt lặp (mét) và góc quay (radian) đủ để xét lại vật trong khung nhìn. */
 const CHUNK = 9, TURN = 0.16;
 
@@ -88,6 +90,7 @@ export class World {
     this.meshes = [];
     this.kinds = new Map();
     this.materials = new Set();
+    this.shared = new Map();
     this.lastCull = new THREE.Vector3(Infinity, 0, 0);
     this.lastFacing = new THREE.Quaternion();
     this.view = new THREE.Frustum();
@@ -112,6 +115,12 @@ export class World {
     model.updateMatrixWorld(true);
     model.traverse(node => {
       if (!node.isMesh) return;
+      // Hai tấm ảnh biển hiệu và phù hiệu có mặt trong nhiều phần: chỉ giữ một bản trên GPU.
+      if (/^(Biển hiệu|Phù hiệu trường)/.test(node.material.name)) {
+        const kept = this.shared.get(node.material.name);
+        if (!kept) this.shared.set(node.material.name, node.material);
+        else if (kept !== node.material) { for (const map of [node.material.map, node.material.emissiveMap]) map?.dispose(); node.material = kept; }
+      }
       this._material(node.material);
       if (name === 'mau') return;
       const data = { ...node.parent?.userData, ...node.userData };
@@ -245,6 +254,7 @@ export class World {
   _storey(shell, x, z, rise, distance, above, below) {
     if (Math.abs(rise) <= STOREY) return true;
     if (shell && x > shell[0] && x < shell[1] && z > shell[2] && z < shell[3]) return false;
+    if (rise < 0 && this.feet + rise < -0.5) return distance < CELLAR;
     return rise > 0 ? rise < HIGH && distance < above : distance < below;
   }
 
@@ -258,14 +268,15 @@ export class World {
       camera.updateMatrixWorld();
       this.view.setFromProjectionMatrix(this.lens.multiplyMatrices(camera.projectionMatrix, this.lens.copy(camera.matrixWorld).invert()));
     }
-    const reach = aerial ? 220 : NEAR_LEAF, shell = aerial ? null : this._shell(eye), feet = eye.y - 1.69;
+    const reach = aerial ? 220 : NEAR_LEAF, shell = aerial ? null : this._shell(eye), feet = eye.y - 1.69, buried = !aerial && feet < -1;
+    this.feet = feet;
     for (const { node, sphere, lod, far, indoor } of this.meshes) {
       const distance = Math.max(0, sphere.center.distanceTo(eye) - sphere.radius);
       if (indoor) {  // tâm lưới phòng nằm khoảng 1,5 m trên sàn
         node.visible = !aerial && distance < INDOOR.room && this._storey(shell, sphere.center.x, sphere.center.z, sphere.center.y - 1.5 - feet, distance, ROOM_OFF, ROOM_OFF);
         continue;
       }
-      const visible = aerial || far || distance < (sphere.radius < 4 ? 95 : sphere.radius < 12 ? 190 : 430);
+      const visible = buried ? distance < OUTSIDE : aerial || far || distance < (sphere.radius < 4 ? 95 : sphere.radius < 12 ? 190 : 430);
       node.visible = visible && (!lod || (lod === 'near') === distance < reach);
     }
     let shades = 0;
@@ -273,6 +284,7 @@ export class World {
     for (const kind of this.kinds.values()) kind.count = { near: 0, far: 0 };
     for (const { type, lift, items, sphere } of this.chunks) {
       const indoor = type !== 'out';
+      if (buried && !indoor) continue;
       if (indoor) {
         if (aerial) continue;
         const { center, radius } = sphere, flat = Math.max(0, Math.hypot(center.x - eye.x, center.z - eye.z) - radius);

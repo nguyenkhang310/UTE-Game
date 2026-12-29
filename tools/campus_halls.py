@@ -7,6 +7,7 @@ trang web liệt kê được. Tọa độ theo game: x sang đông, z sang nam,
 import math
 import random
 
+import campus_signs as signs
 from campus_kit import Side, classes, emissive, lamps, lettering, level, passes, props, sheet, solid, span
 from campus_mesh import Mesh, surface, tiled
 from campus_rooms import Room, Wall, classroom, glassdoor, openwall, pattern
@@ -59,6 +60,17 @@ class Hall:
         self.titles = {}  # tên phòng ban theo mã phòng
         self.back = None  # vật liệu tường ngoài khi khác tường hành lang
         self.bays = None  # hàm (từ, đến) → các ô cửa sổ tường ngoài (a, b, thấp, cao) khi mặt tiền đã có nhịp riêng
+        self.under = -.05  # đáy khối sàn tầng trệt; nâng lên khi bên dưới có tầng hầm
+        self.capwall = None  # vật liệu hai đầu hồi khi khác tường hành lang
+        self.frame, self.glaze = None, 'kinh'  # khung và kiểu cửa sổ: 'kinh' hoặc 'sat' (song sắt ngang)
+        self.pane, self.outpane = (3.1, 2.5, 1.0, 2.45), (3.2, 2.5, .95, 2.45)  # nhịp, bề rộng, thấp, cao của cửa sổ phía hành lang và phía ngoài
+        self.transom = None  # (thấp, cao) của ô thoáng trên cửa đi
+        self.leafdoor = None  # hàm dựng cánh cửa thay cho cửa nhôm kính mờ
+        self.front_door = False  # cửa ở đầu phòng cạnh bảng thay vì cuối phòng
+        self.makers = {}  # phòng có nội thất riêng: mã → hàm(room, mặt có cửa, vị trí cửa, sáng đèn)
+        self.through = set()  # mã các phòng có thêm cửa ở mặt đối diện
+        self.bright = set()  # mã các phòng luôn sáng đèn
+        self.boards = {}  # mã → tên biển trong assets/bien.json treo trên cửa thay cho biển số nhỏ
         self.clear = min(2.95, round(rise - .30, 2))  # chiều cao thông thủy của phòng
 
     def h(self, i):
@@ -75,7 +87,7 @@ class Hall:
         """Một mảng sàn hành lang: bê tông sơn kem, mặt gạch, trần lam bên dưới."""
         h, tile = self.h(i), tile or self.m.gallery
         if i == 0:
-            span(self.body, x0, x1, z0, z1, -.05, h - .02, self.m.trim)
+            span(self.body, x0, x1, z0, z1, self.under, h - .02, self.m.trim)
         else:
             span(self.body, x0, x1, z0, z1, h - thick, h - .02, self.m.trim)
             if soffit:
@@ -227,23 +239,28 @@ class Hall:
             w = min(wide, (b - a) / n - .45)
             for k in range(n):
                 c = a + (b - a) * (k + .5) / n
-                opening(dest, side, c - w / 2, c + w / 2, low, high, 'kinh')
+                opening(dest, side, c - w / 2, c + w / 2, low, high, self.glaze)
 
+        head = self.transom[1] if self.transom else 2.38
         spots = []
         for lo, hi, code, front, kind in rooms:
             long = hi - lo
             if front == 'out':
                 centre = lo + min(1.25, long * .26)
             else:
-                centre = hi - 1.22 if front == 'lo' else lo + 1.22
+                centre = hi - 1.22 if (front == 'lo') != self.front_door else lo + 1.22
             spots.append(centre)
-            opening(near, inner, centre - door / 2, centre + door / 2, 0, 2.38, 'cua')
+            opening(near, inner, centre - door / 2, centre + door / 2, 0, head, 'cua')
             if kind == 'wc':
                 glazing(far, outer, lo + .4, hi - .4, 2.2, 1.1, 1.75, 2.45)
                 continue
             for a, b in ((lo + .45, centre - door / 2 - .30), (centre + door / 2 + .30, hi - .45)):
-                glazing(near, inner, a, b, 3.1, 2.5, 1.0, 2.45)
-            if front == 'out':
+                glazing(near, inner, a, b, *self.pane)
+            if code in self.through:
+                opening(far, outer, centre - door / 2, centre + door / 2, 0, head, 'cua')
+                for a, b in ((lo + .45, centre - door / 2 - .30), (centre + door / 2 + .30, hi - .45)):
+                    glazing(far, outer, a, b, *self.outpane)
+            elif front == 'out':
                 glazing(far, outer, lo + .3, hi - .3, long, 1.6, 2.72, 3.12)
             elif self.bays:
                 for a, b, low, high in self.bays(lo, hi):
@@ -251,10 +268,15 @@ class Hall:
             elif high_out:
                 glazing(far, outer, lo + .45, hi - .45, 3.2, 2.5, 1.55, 2.45)
             else:
-                glazing(far, outer, lo + .45, hi - .45, 3.2, 2.5, .95, 2.45)
-        openwall(self.body, m, inner, top, near, outside, m.wall, thick=.2, base=h, tall=(h, top))
-        openwall(self.body, m, outer, top, far, self.back or outside, m.wall, thick=.2, base=h, tall=(h, top))
-        span(self.body, x0, x1, z0, z1, (h - .30) if i else -.05, h - .04, m.trim)
+                glazing(far, outer, lo + .45, hi - .45, *self.outpane)
+        openwall(self.body, m, inner, top, near, outside, m.wall, thick=.2, base=h, tall=(h, top), frame=self.frame)
+        openwall(self.body, m, outer, top, far, self.back or outside, m.wall, thick=.2, base=h, tall=(h, top), frame=self.frame)
+        if self.transom:
+            for side, found in ((inner, near), (outer, far)):
+                for u0, u1, _, _, kind in found:
+                    if kind == 'cua':
+                        self.fanlight(side, u0, u1, h)
+        span(self.body, x0, x1, z0, z1, (h - .30) if i else self.under, h - .04, m.trim)
         box = lambda a, b: (x0 + .2, x1 - .2, a, b) if along_z else (a, b, z0 + .2, z1 - .2)
         cuts = [rooms[0][0]] + [r[1] for r in rooms]
         for k, p in enumerate(cuts):
@@ -264,7 +286,7 @@ class Hall:
                 mid = (a + b) / 2
                 face, back = ((a, mid), (mid, b)) if first else ((mid, b), (a, mid))
                 span(self.body, *box(*back), h, top, m.wall)
-                span(self.body, *box(*face), h, top, outside if caps[0 if first else 1] else m.wall)
+                span(self.body, *box(*face), h, top, (self.capwall or outside) if caps[0 if first else 1] else m.wall)
             else:
                 a, b = p - .08, p + .08
                 span(self.body, *box(a, b), h, top, m.wall)
@@ -276,7 +298,20 @@ class Hall:
             room = Room(self.group, m, f'{self.key}-{i}-{self.count // 2}', box(a, b), h, self.clear, facing)
             self.count += 1
             self._fill(room, hall, centre, code, kind, i, building, floor_name)
-            if code:
+            if code in self.boards:
+                for side in (inner, outer) if code in self.through else (inner,):
+                    u = to_u[side.face](centre)
+                    wide = 1.02 * min(1, door / 1.5)
+                    if not self.transom:  # biển khoa ở trên, mã phòng ngay dưới, sát khung cửa
+                        signs.board(self.fine, side, u, .05, h + 2.88, self.boards[code], width=wide, back=m.white)
+                        side.box(self.fine, u - .30, u + .30, 0, .03, h + 2.47, h + 2.66, m.doorplate)
+                        lettering(self.group, code, side, u, .034, h + 2.565, .50, .12, self.kit.letter, self.kit.bold)['room'] = room.batch
+                        continue
+                    signs.board(self.fine, side, u - .12, .07, h + sum(self.transom) / 2, self.boards[code], width=wide, back=m.white)
+                    side.box(self.fine, u + wide / 2 - .08, u + wide / 2 + .34, .02, .05, h + self.transom[0] - .10, h + self.transom[0] + .08, m.doorplate)
+                    plate = lettering(self.group, code, side, u + wide / 2 + .13, .056, h + self.transom[0] - .01, .38, .11, self.kit.letter, self.kit.bold)
+                    plate['room'] = room.batch
+            elif code:
                 u = to_u[hall](centre)
                 inner.box(self.fine, u - .34, u + .34, 0, .03, h + 2.50, h + 2.72, m.doorplate)
                 plate = lettering(self.group, code, inner, u, .034, h + 2.61, .56, .13, self.kit.letter, self.kit.bold)
@@ -292,16 +327,24 @@ class Hall:
         x, z = ((room.x1 if hall == 'E' else room.x0), centre) if hall in 'EW' else (centre, (room.z1 if hall == 'S' else room.z0))
         u, v = {'N': (x - room.x0, z - room.z0), 'S': (room.x1 - x, room.z1 - z), 'E': (z - room.z0, room.x1 - x), 'W': (room.z1 - z, x - room.x0)}[room.front]
         s = {'F': u, 'R': v, 'B': room.W - u, 'L': room.D - v}[face]
-        lit = self.rng.random() < self.lit
+        lit = self.rng.random() < self.lit or code in self.bright
         if kind == 'wc':
             toilet(room, face, s, lit)
         elif kind == 'van-phong':
             office(room, face, s, lit)
+        elif code in self.makers:
+            self.makers[code](room, face, s, lit)
         elif kind == 'giao-dich':
             service(room, face, s, lit, self.titles.get(code, code))
         else:
             classroom(room, lit=lit, door=(u, v), logo_left=face != 'L', last=room.D - 2.3 if face == 'B' else None, messy=self.rng.choice((.06, .12, .22)))
-        glassdoor(room, face, s, self.leaf if kind != 'wc' else min(1.2, self.leaf))
+        leaf = self.leafdoor or glassdoor
+        leaf(room, face, s, self.leaf if kind != 'wc' else min(1.2, self.leaf))
+        if code in self.through:
+            other, t = {'R': 'L', 'L': 'R', 'F': 'B', 'B': 'F'}[face], (room.D if face in 'LR' else room.W) - s
+            leaf(room, other, t, self.leaf)
+            wall = Wall(room, other)
+            passes.append([[round(q[0], 3), room.floor_at, round(q[1], 3)] for q in (wall.at(t, -1.0), wall.at(t, 0), wall.at(t, 1.0))])
         side = Side((room.x0, room.x1, room.z0, room.z1), hall)
         across = {'S': x - room.x0, 'N': room.x1 - x, 'E': room.z1 - z, 'W': z - room.z0}[hall]
         passes.append([[round(q[0], 3), room.floor_at, round(q[1], 3)] for q in (side.at(across, .95), side.at(across, 0), side.at(across, -1.05))])
@@ -311,6 +354,17 @@ class Hall:
             px, pz = room.at(*inside)
             classes.append([code, kind or 'lop', building or self.title, i if floor_name is None else floor_name,
                             round(px, 2), round(room.floor_at + 1.69, 2), round(pz, 2), round(room.yaw + turn, 3), -.07, int(lit), self.titles.get(code, '')])
+
+    def fanlight(self, side, u0, u1, h):
+        """Ô thoáng kính có song ngang phía trên cửa đi."""
+        low, high = h + self.transom[0], h + self.transom[1]
+        frame = self.frame or self.kit.frame
+        side.box(self.body, u0, u1, -.104, -.096, low, high, self.m.glass)
+        side.box(self.body, u0, u1, -.15, -.05, low - .03, low + .03, frame)
+        side.box(self.body, (u0 + u1) / 2 - .025, (u0 + u1) / 2 + .025, -.13, -.07, low, high, frame)
+        for k in range(1, 4):
+            y = low + (high - low) * k / 4
+            side.box(self.body, u0, u1, -.085, -.070, y - .008, y + .008, frame)
 
     # ---------- Cầu thang ----------
 

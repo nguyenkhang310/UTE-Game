@@ -12,11 +12,13 @@ import { courtyardSound } from '../../maps/khu-a/sound.js';
 import { Director } from './horror.js';
 import { Grass } from './grass.js';
 import { Ground } from './ground.js';
+import { Lifts } from './lifts.js';
 import { Night } from './night.js';
 import { Paths } from './paths.js';
 import { PARTS, resolvePlaces } from './places.js';
 import { resolveRooms } from './rooms.js';
 import { Tour } from './tour.js';
+import { Touch } from './touch.js';
 import { Walker } from './walker.js';
 import { World } from './world.js';
 
@@ -80,6 +82,9 @@ async function start() {
   const audio = new AudioSystem(scene, camera);
   const shrine = new ShrineSystem(scene, { shrineFront: new THREE.Vector3(0, 0, -1), shadowPath: { xFrom: sx - 3.8, xTo: sx + 4.8, z: sz + 2.3 } }, audio, hud);
   const flashlight = new Flashlight(camera);
+  // Trong nhà tường trắng ở rất gần: giảm nhanh vừa phải để không cháy sáng, cách 10 m vẫn sáng như ba bản đồ riêng.
+  flashlight.base *= 10 ** (0.7 - flashlight.spot.decay);
+  flashlight.spot.decay = 0.7;
   // Giữ cờ đổ bóng cố định để bấm F lần đầu không phải biên dịch lại shader.
   flashlight.spot.castShadow = true;
   const echoes = new THREE.Group();
@@ -94,7 +99,9 @@ async function start() {
   echoes.updateMatrixWorld(true);
   const corridor = courtyardSound(camera, echoes);
 
-  const walker = new Walker(camera, ground, { onStep: running => audio.footstep(running), onLand: () => audio.footstep(true) });
+  const walker = new Walker(camera, ground, { onStep: running => audio.footstep(running), onLand: () => audio.footstep(true), onStand: () => touch.stand() });
+  const touch = new Touch({ scene, camera, walker, hud, audio, places: datas });
+  const lifts = new Lifts({ scene, camera, walker, hud, audio, datas, onArrive: title => { hud.announce({ title }); world.cull(camera.position, false, true, camera); } });
   const director = new Director({ scene, camera, night, audio, hud, walker, ground });
   const paths = new Paths(ground, datas.flatMap(data => data.paved ?? []), datas.flatMap(data => data.passes ?? []));
 
@@ -149,11 +156,16 @@ async function start() {
     scene, camera, canvas, places, rooms, routes, ground, paths, walker, night,
     onMode(mode) {
       const aerial = mode === 'aerial';
+      if (aerial) { touch.stand(); lifts.close(); }
       for (const light of [flashlight.spot, flashlight.fill]) light.visible = true;
       shrine.smoke.visible = shrine.smoke.visible && !aerial;
       if (aerial) { corridor.pause(); director.reset(); hud.setPrompt(''); audio.stopVoice(); shrine.voiceNear = false; } else corridor.enter();
       world.cull(aerial ? tour.air.position : camera.position, aerial, true, aerial ? tour.air : camera);
       volume();
+    },
+    onTap(x, y) {
+      const ray = new THREE.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+      act(touch.seat ? null : touch.aim(ray));
     },
     onArrive(place, onFoot = false) { if (onFoot) hud.announce(place); history.replaceState(null, '', `?view=${place.key}`); },
     onLock() {
@@ -173,6 +185,16 @@ async function start() {
     if (document.pointerLockElement === canvas && !tour.motion) walker.look(event.movementX * 0.0021, event.movementY * 0.0021);
   });
 
+  /** Phím E, hoặc bấm chuột: thang máy trước, rồi miếu, rồi ghế và đồ vật. */
+  function act(item) {
+    if (tour.mode !== 'ground' || tour.motion || lifts.busy || lifts.open) return;
+    if (touch.seat) { touch.interact(); return; }
+    if (lifts.near && lifts.call()) return;
+    if (shrine.tryInteract()) return;
+    touch.interact(item);
+  }
+  document.addEventListener('mousedown', event => { if (event.button === 0 && document.pointerLockElement === canvas) act(); });
+
   function toggleTorch() {
     const on = flashlight.toggle();
     flashlight.spot.castShadow = true;
@@ -183,7 +205,7 @@ async function start() {
   addEventListener('keydown', event => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || tour.mode !== 'ground' || tour.motion) return;
     if (event.code === 'KeyF') toggleTorch();
-    if (event.code === 'KeyE') shrine.tryInteract();
+    if (event.code === 'KeyE') act();
     if (event.code === 'KeyN') toggleMap();
   });
   $('#torch').addEventListener('click', () => { if (tour.mode === 'ground') toggleTorch(); });
@@ -239,16 +261,19 @@ async function start() {
     const view = tour.view, aerial = view === tour.air;
     if (aerial && !tour.motion && !tour.dirty) return false;
     if (tour.mode === 'ground' && !tour.motion) {
-      walker.update(dt);
-      corridor.move(camera.position);
+      const riding = lifts.update(dt);
+      if (!riding) walker.update(dt);
+      if (!lifts.busy) corridor.move(camera.position);
       shrine.update(dt, camera.position, elapsed);
-      director.update(dt);
+      if (!riding) director.update(dt);
+      if (riding) hud.setPrompt('');
+      else if (!shrine.near) hud.setPrompt(lifts.prompt() ?? touch.prompt());
       if (flashlight.on) { camera.updateMatrixWorld(); flashlight.update(dt); }
     }
     night.update(dt, view.position);
     if (night.aerial) night.moveShadow(new THREE.Vector3(-32, 0, -140));
     world.cull(view.position, aerial, false, view);
-    grass.update(view.position, !aerial && quality === 'dep');
+    grass.update(view.position, !aerial && quality === 'dep' && view.position.y > 0.5);
     pass.camera = view;
     renderer.info.reset();
     composer.render(dt);
@@ -264,5 +289,5 @@ async function start() {
       if (slow > 2.5 && scale > 0.6) { scale = Math.max(0.6, scale * 0.9); slow = 0; resize(); }
     }
   });
-  window.__campus = { THREE, grass, scene, camera, renderer, composer, tour, walker, world, night, ground, paths, places, flashlight, shrine, director, audio, corridor, frame, setQuality, get scale() { return scale; } };
+  window.__campus = { THREE, grass, scene, camera, renderer, composer, tour, walker, touch, lifts, world, night, ground, paths, places, flashlight, shrine, director, audio, corridor, frame, setQuality, get scale() { return scale; } };
 }

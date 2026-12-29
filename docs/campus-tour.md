@@ -2,7 +2,7 @@
 
 ## Bản đồ Toàn khuôn viên
 
-`/maps/khuon-vien/index.html` ghép cả trường thành một cảnh liền về đêm: nhìn từ trên xuống, bấm một trong 70 điểm hoặc một trong 296 phòng để bay xuống, rồi đi bộ sang khu khác mà không phải tải lại trang. Cách dựng và luật va chạm nằm trong mục *Toàn khuôn viên* của `AGENTS.md`.
+`/maps/khuon-vien/index.html` ghép cả trường thành một cảnh liền về đêm: nhìn từ trên xuống, bấm một trong 89 điểm hoặc một trong 356 phòng để bay xuống, rồi đi bộ sang khu khác mà không phải tải lại trang. Cách dựng và luật va chạm nằm trong mục *Toàn khuôn viên* của `AGENTS.md`.
 
 ### Nguồn đối chiếu của tuyến Trung tâm → Khu A
 
@@ -13,7 +13,29 @@
 | Đường sau tòa Trung tâm, vườn hoa, Hội trường, Khu A | Ảnh nhóm chụp tại trường | Hồ súng lát gạch men xanh, lối gạch, ghế đá, cột và mái che, màu sơn từng dãy |
 | Tên và số tầng các tòa | [Trang giới thiệu của trường](https://en.hcmute.edu.vn/ArticleId/e76aa879-2a68-45ac-adb2-54ca015b8e90/facts-and-figures), [Znews](https://znews.vn/khong-gian-dep-ngo-ngang-ben-trong-dh-dao-tao-ky-su-hang-dau-phia-nam-post1649183.html) | Đối chiếu tòa Trung tâm, F1 và không gian chung |
 
-Phần chưa có ảnh nên là phỏng đoán: cách đánh số A2/A3, vị trí nhà vệ sinh, bố trí phòng trong A1, số phòng Khu B và Khu D ngoài B106A và B109, số phòng Khu C, chia phòng và số phòng các tầng trên của F1 và khối trắng Khu E, tháp thang ngoài của khối trắng, tên các quán và hàng trong gift shop. Logo trên trụ cổng cũng chưa thấy rõ trong ảnh, đang dùng logo có sẵn trong dự án.
+### Nguồn đối chiếu của Khu B, C, E, Beehive và các quán
+
+| Khu vực | Nguồn | Cách áp dụng |
+| --- | --- | --- |
+| Khoa Hóa học và Khoa học Sự sống, Khoa Xây dựng (Khu B) | Ảnh vệ tinh, video 4185 và 4187, ảnh nhóm chụp | Khối chữ H 55 × 73 m, sân trong 24,5 × 29 m, lan can đổ nghiêng, thứ tự phòng khối tây đọc trên biển |
+| Khu C, mái Thư viện | Ảnh vệ tinh, ảnh nhóm chụp | Tòa năm tầng dài 68 m có thang kính; mái bốn dốc xanh ngọc, nóc thông gió trắng |
+| Khoa Cơ khí (E1) | Ảnh vệ tinh, ảnh phòng thí nghiệm trên [trang khoa](https://fme.hcmute.edu.vn/) | Bốn tầng; Automation Hub, CNC – Robot, Industry Factory Lab, IoT, UAV, Cơ điện tử, CAD/CAM |
+| Viện Phát triển Ngôn ngữ (E5) | Ảnh vệ tinh, [trang của viện](https://ttnn.hcmute.edu.vn) | Vị trí, khối tích, văn phòng E5.101 ở tầng trệt, kiểu lớp học |
+| Beehive (tầng hầm) | Ảnh khai trương, mô tả của trường, ảnh nhóm chụp buồng thang | Vách kệ tổ ong, ghế gấp khúc, vòng đèn lục giác, ống chữa cháy đỏ, lối xuống cạnh sảnh |
+| Synary, Thành Đạt | Ảnh khách chụp trong quán, [đơn vị thi công Synary](https://thinhdecor.com/cong-trinh-da-lam/synary-coffee-smart-hup-truong-dh-su-pham-ky-thuat-hcm-1419.html), tour 360 | Quầy nan gỗ, vách tổ ong; kệ đen, bàn gỗ ghế nhựa, dù đỏ ngoài vỉa hè |
+
+### Nguồn logo
+
+| Logo | Nguồn |
+| --- | --- |
+| Trường | [hcmute.edu.vn/logo/square-logo.png](https://hcmute.edu.vn/logo/square-logo.png), [rectangle-logo.png](https://hcmute.edu.vn/logo/rectangle-logo.png) |
+| Khoa Cơ khí | [fme.hcmute.edu.vn](https://fme.hcmute.edu.vn/) |
+| Khoa Điện, Hóa, Xây dựng, Kinh tế, Luật, FAE | Trang riêng của từng khoa dưới tên miền `hcmute.edu.vn` |
+| Khoa Công nghệ Thông tin, Khoa học Ứng dụng, Viện Phát triển Ngôn ngữ | Chưa thấy phù hiệu riêng, dùng logo trường |
+
+### Phần còn ước lượng
+
+Chưa có ảnh hoặc sơ đồ nên là phỏng đoán: cách đánh số A2/A3, vị trí nhà vệ sinh, bố trí phòng trong A1, vị trí các phòng B101–B105 và xưởng Khoa Xây dựng, số phòng Khu C và D ngoài các biển đọc được, chia phòng và mã E1-xxx của Khoa Cơ khí, mặt đứng và chia phòng của E5, vị trí thư viện số và phòng học trong Beehive, kích thước hai quán, chia phòng và vị trí thang máy các tầng trên của F1. Thư viện trong game hẹp hơn ảnh vệ tinh khoảng 9 m vì còn dùng khối của map Khu B cũ.
 
 ### Nguồn đối chiếu của lớp học và xưởng
 

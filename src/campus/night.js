@@ -128,7 +128,7 @@ export class Night {
   /** `entries` là [x, y, z, cường độ, tầm, 'rrggbb', trong nhà] của mọi khu. */
   buildLamps(entries, ground) {
     this.lamps = entries.map(([x, y, z, power, range, tint, indoor = 0], index) => {
-      const floor = ground.height(x, z, Math.max(0, y - 1.9), 0.4);
+      const floor = ground.height(x, z, y < 1.3 && ground.base(x, z) < 0 ? y - 1.9 : Math.max(0, y - 1.9), 0.4);
       const seed = Math.abs(Math.sin(index * 91.7 + x * 3.1) * 43758.5) % 1;
       return { index, position: new THREE.Vector3(x, y, z), power, range, color: new THREE.Color(`#${tint}`), floor, indoor,
         faulty: seed < 0.09 ? 0.6 + seed * 6 : 0, seed, level: 1, dark: 0, share: 1 };

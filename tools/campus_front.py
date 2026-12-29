@@ -303,7 +303,7 @@ def garden(group, look, tools, centre, west, east):
             place('bui-tron', s * (20.5 + k * 1.45), -27.2, k, pick.uniform(.9, 1.15), .45)
         for a in np.arange(12.6, 52, 3.35):  # hai hàng cau trước dãy phòng
             if not STEPS[0] - 1.6 < a < STEPS[1] + 1.6:
-                place('cau', s * a, -43.6 + pick.uniform(-.35, .35), a, pick.uniform(1.0, 1.28), .22)
+                place('cau', s * a, -42.5 + pick.uniform(-.08, .08), a, pick.uniform(.66, .78), .2)
         for a in (13.8, 19, 25.5, 40.6, 45.0, 48.8):
             place('bui-tron', s * a, -42.8, a, pick.uniform(1.1, 1.5), .5)
         for a in np.arange(14, 30, 2):
@@ -871,55 +871,22 @@ def street(group, look, tools):
 
 
 def west_side(group, look, tools):
-    """Bên kia đường hông A2: quán cà phê hai tầng, căn tin mái bạt xanh ngọc, hàng phượng tán rộng, rào công trường."""
-    from campus_kit import lettering
+    """Bên kia đường hông A2: căn tin mái bạt xanh ngọc, hàng phượng tán rộng, rào công trường. Tòa siêu thị nằm trong campus_store.py."""
+    import campus_signs as signs
     kit, pick = look.kit, random.Random(38)
-    mesh = Mesh('Quán cà phê, căn tin và vỉa hè phía tây', group)
+    mesh = Mesh('Căn tin và vỉa hè phía tây', group)
     span(mesh, -74.4, -64.4, -103, -42.6, -.05, .05, look.slate)
     paved.append([-74.4, -64.4, -103, -42.6])
     curb(mesh, [(-64.35, -32.0), (-64.35, -103)], kit.kerb, lambda x, z: -50.5 < z < -46 or -88 < z < -84)
     span(mesh, -74.4, -64.4, -42.6, -32.2, -.05, .048, look.slate)
     paved.append([-74.4, -64.4, -42.6, -32.2])
-    # Quán cà phê: khung trắng, dải bảng hiệu xanh rồi đỏ.
-    rect = (-91.4, -75.2, -71.0, -43.0)
-    x0, x1, z0, z1 = rect
-    solid(*rect)
-    span(mesh, *rect, 0, 7.9, look.white)
-    span(mesh, x0 - .6, x1 + .9, z0 - .6, z1 + .6, 7.9, 8.25, look.white)
-    span(mesh, x0 - .2, x1 + .3, z0 - .2, z1 + .2, 8.25, 8.32, kit.rust)
-    east, south, north = Side(rect, 'E'), Side(rect, 'S'), Side(rect, 'N')
-    for side in (east, south, north):
-        L = side.length
-        n = round(L / 4.0)
-        split = L * .52 if side is east else L
-        side.box(mesh, 0, split, .0, 1.5, 3.35, 4.35, look.bluefascia)
-        if split < L:
-            side.box(mesh, split, L, .0, 1.5, 3.35, 4.35, look.fascias[3])
-        for k in range(n + 1):
-            u = L * k / n
-            side.box(mesh, max(0, u - .22), min(L, u + .22), 0, .42, 0, 7.9, look.white)
-        for k in range(n):
-            u = L * (k + .5) / n
-            w = L / n - .7
-            side.box(mesh, u - w / 2, u + w / 2, .02, .05, .15, 3.2, kit.room[0] if side is east and k in (0, 1, 2, 5) else kit.glass)
-            side.box(mesh, u - w / 2, u + w / 2, .07, .09, .15, 3.2, look.pane)
-            for j in range(4):
-                p = u - w / 2 + w * j / 3
-                side.box(mesh, p - .03, p + .03, .05, .13, .1, 3.25, kit.frame)
-            tools.window(kit, mesh, side, u, 5.25, w - .3, 1.75, lit=.25, mullions=3)
-            for j in range(5):
-                side.box(mesh, u - w / 2, u + w / 2, .30, .38, 7.15 + j * .13, 7.20 + j * .13, look.white)
-    lettering(group, 'CÀ PHÊ GÓC PHỐ', east, east.length * .24, 1.53, 3.85, 6.6, .55, kit.letter, kit.bold)
-    lettering(group, 'CÀ PHÊ GÓC PHỐ', south, south.length * .5, 1.53, 3.85, 7.0, .55, kit.letter, kit.bold)
-    lettering(group, 'CỬA HÀNG TIỆN ÍCH SINH VIÊN', east, east.length * .76, 1.53, 3.85, 10.6, .52, kit.gold, kit.bold)
-    for z in (-47, -53.5, -66):
-        lamp(-73.4, 2.9, z, 26, 10, 'ffd9a0')
     # Căn tin tầng trệt mở, mái bạt xanh ngọc.
-    rect = (-91.4, -76.6, -100.5, -79.0)
+    rect = (-100.6, -76.6, -100.5, -79.0)  # khối mái trắng 24 × 22 m trên ảnh vệ tinh
     x0, x1, z0, z1 = rect
-    span(mesh, x0, x1, z0, z1, 3.5, 7.4, look.white)
+    span(mesh, x0, x1, z0, z1, 3.5, 7.4, kit.peach)
     span(mesh, x0 - .4, x1 + .8, z0 - .4, z1 + .4, 7.4, 7.7, kit.mint)
     span(mesh, x0, x1, z0, z1, -.05, .06, look.decor.lighttile)
+    span(mesh, x0 + .3, x1 - .1, z0 + .1, z1 - .1, 3.46, 3.5, look.decor.plain)
     span(mesh, x0, x0 + .3, z0, z1, 0, 3.5, look.white)
     solid(x0, x0 + .3, z0, z1)
     paved.append([x0 + .5, x1, z0, z1])
@@ -940,10 +907,10 @@ def west_side(group, look, tools):
             mesh.tube([(p[0], -p[1], 0), (p[0], -p[1], 2.76)], .035, kit.steel, 6)
             solid(p[0] - .06, p[0] + .06, p[1] - .06, p[1] + .06)
         side.box(mesh, 0, side.length, 2.46, 2.50, 2.42, 2.78, look.awning)
-    lettering(group, 'CĂN TIN SINH VIÊN', side, side.length / 2, .03, 4.05, 7.5, .55, look.navy, kit.bold)
-    for i in range(3):
+    signs.board(mesh, side, side.length / 2, .05, 4.02, 'can-tin', height=.92, lit=True, back=look.white)
+    for i in range(5):
         for j in range(5):
-            x, z = -88 + i * 3.7, -98 + j * 4.1
+            x, z = -96.4 + i * 3.9, -98 + j * 4.1
             props.setdefault('ban-doc', []).append([x, z, 0, 1, .06])
             solid(x - .9, x + .9, z - .45, z + .45, 0, .8)
             for a in (-.5, .5):
@@ -951,21 +918,10 @@ def west_side(group, look, tools):
                     props.setdefault('ghe-nhua', []).append([round(x + a, 2), round(z + s * .72, 2), 0 if s > 0 else 3.14, 1, .06])
     span(mesh, x0 + .35, x0 + 1.1, z0 + 2, z1 - 2, .06, 1.1, look.decor.white)
     solid(x0, x0 + 1.1, z0 + 2, z1 - 2, 0, 1.2)
-    for z in (-96, -89.6, -83):
-        span(mesh, -84.6, -83.4, z - .08, z + .08, 3.40, 3.48, kit.tube)
-        lamp(-84, 3.0, z, 20, 9, 'e9f4ff')
-    # Bàn dù và xe máy trên vỉa hè.
-    for k, z in enumerate((-46.8, -51.4, -56.4, -62.8, -67.6)):
-        x = -72.6
-        tint = look.parasol if k % 2 else look.sunshade
-        mesh.tube([(x, -z, .05), (x, -z, 2.6)], .03, kit.white, 6)
-        for j in range(8):
-            a, b = j * math.tau / 8, (j + 1) * math.tau / 8
-            mesh.add([(x, -z, 2.65), (x + 1.3 * math.cos(a), -z + 1.3 * math.sin(a), 2.2), (x + 1.3 * math.cos(b), -z + 1.3 * math.sin(b), 2.2)], [(0, 1, 2)], tint)
-        mesh.tube([(x, -z, .70), (x, -z, .74)], .40, look.brown, 12)
-        solid(x - .35, x + .35, z - .35, z + .35, 0, .75)
-        for a in (.6, 2.7, 4.6):
-            props.setdefault('ghe-nhua', []).append([round(x + .8 * math.cos(a), 2), round(z + .8 * math.sin(a), 2), round(-a, 2), 1, .05])
+    for x, z in ((-82, -96), (-82, -83.4), (-88.6, -89.6), (-95.2, -96), (-95.2, -83.4)):
+        span(mesh, x - .6, x + .6, z - .08, z + .08, 3.40, 3.48, kit.tube)
+        lamp(x, 3.0, z, 20, 9, 'e9f4ff')
+    # Xe máy trên vỉa hè.
     for z in np.arange(-77.5, -72, .75):
         place(f'xm{int(-z * 4) % 3}', -70.4, z, pick.uniform(-.1, .1), 1)
     solid(-71.4, -69.4, -78, -71.8, 0, 1.0)
@@ -982,10 +938,11 @@ def west_side(group, look, tools):
         span(mesh, -72.65, -72.63, z + .3, z + 2.2, 1.2, 1.5, kit.white)
         span(mesh, -72.65, -72.63, z + .3, z + 1.6, .8, .9, kit.white)
     solid(-73, -72.5, -118.0, -101.6)
-    solid(-92, -73, -103.6, -102.4)
-    span(mesh, -92, -73, -103.0, -102.8, 0, 2.6, look.hoarding)
-    solid(-92.6, -91.4, -112, -20)
-    span(mesh, -92.2, -91.9, -112, -31.8, 0, 2.6, look.white)
+    solid(-101.2, -73, -103.6, -102.4)
+    span(mesh, -101.2, -73, -103.0, -102.8, 0, 2.6, look.hoarding)
+    for q in ((-105.2, -104.9, -80, -68.6), (-101.4, -101.1, -112, -80), (-105.2, -101.1, -80.2, -79.9)):  # tường rào sau dãy nhà
+        span(mesh, *q, 0, 2.6, look.white)
+        solid(*q)
     span(mesh, -91.4, -76, -118, -106, 0, 10.5, look.white)
     for k in range(3):
         for j in range(4):
@@ -1042,7 +999,7 @@ def build(group, kit, tools):
     views.update({
         'cong': [-24.6, 1.69, 61.0, .05, .10], 'sau-cong': [-24.8, 1.69, 36.0, .55, .08], 'tuong-ute': [-29.5, 1.75, 60.0, 1.1, .05],
         'toa-nha': [0, 1.69, -12.6, 0, .24], 'cong-vien': [edge_at(offset(centre, -HALF - 7.4), 5.0), 1.74, 5.0, .75, .02],
-        'hanh-chinh': [-59.6, 1.69, -31.0, -.42, .12], 'quan-ca-phe': [-66.6, 1.74, -49.8, 1.45, .05], 'can-tin': [-73.6, 1.74, -88.2, 1.45, .0],
+        'hanh-chinh': [-59.6, 1.69, -31.0, -.42, .12], 'can-tin': [-73.6, 1.74, -88.2, 1.45, .0],
         'duong-truoc': [-50.8, 1.69, -39.6, -1.45, .07], 'san-a2': [-14.6, wings.BASE + 1.69, -66.2, math.pi / 2, .05], 'san-a4': [14.6, wings.BASE + 1.69, -66.2, -math.pi / 2, .05],
         'hang-quan': [-4.0, 1.69, 47.5, -1.2, .03]})
     return group

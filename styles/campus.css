@@ -119,6 +119,20 @@ kbd { font: 600 11px/1 ui-monospace, Menlo, monospace; padding: 3px 5px; border:
 .keys { display: none; position: fixed; z-index: 20; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; font-size: 13px; color: var(--soft); white-space: nowrap; text-shadow: 0 1px 4px #000; animation: leave 1s 14s both; }
 @keyframes leave { to { opacity: 0; } }
 
+#fade { position: fixed; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; transition: opacity .26s; }
+#fade.dark { opacity: 1; }
+#lift { position: fixed; z-index: 42; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 20px; border: 1px solid #ffffff2e; border-radius: 12px; background: var(--panel); }
+#lift[hidden] { display: none; }
+#lift h2 { margin: 0 0 14px; font-size: 19px; }
+#lift-floors { display: grid; gap: 6px; }
+#lift-floors button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid #ffffff24; border-radius: 8px; background: #ffffff10; text-align: left; font-size: 15px; }
+#lift-floors strong { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid #7fb2ff; border-radius: 50%; font-size: 14px; }
+#lift-floors button:is(:hover, :focus-visible):not(:disabled) { background: #ffffff26; }
+#lift-floors button:is(:hover, :focus-visible):not(:disabled) strong { border-color: var(--lamp); color: var(--lamp); }
+#lift-floors button:disabled { opacity: .45; }
+#lift-close { margin-top: 12px; padding: 7px 12px; border: 0; border-radius: 6px; background: #ffffff1c; font-size: 14px; }
+.in-lift :is(.bar, #card, #hotspots, #prompt, #place-name, .aim, .keys, #minimap) { display: none !important; }
+
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 16px; background: radial-gradient(ellipse at 50% 120%, #2b2013 0, #0a0e14 60%); }
 .loading-name { margin: 0; font-size: clamp(40px, 8vw, 78px); font-weight: 750; letter-spacing: -.05em; }
 .track { width: min(320px, 70vw); height: 3px; background: #ffffff1f; }

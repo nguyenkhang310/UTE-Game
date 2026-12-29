@@ -57,8 +57,8 @@ const LEAD = ['toa-nha', 'cong', 'via-he', 'thu-vien', 'khoa', 'f1', 'san-bong',
 const order = place => LEAD.includes(place.key) ? LEAD.indexOf(place.key) / 100 : place.rank;
 
 export class Tour {
-  constructor({ scene, camera, canvas, places, rooms = [], routes, ground, paths, walker, night, onMode, onArrive, onLock }) {
-    Object.assign(this, { scene, camera, canvas, places, rooms, routes, ground, paths, walker, night, onMode, onArrive, onLock });
+  constructor({ scene, camera, canvas, places, rooms = [], routes, ground, paths, walker, night, onMode, onArrive, onLock, onTap }) {
+    Object.assign(this, { scene, camera, canvas, places, rooms, routes, ground, paths, walker, night, onMode, onArrive, onLock, onTap });
     this.byKey = new Map([...places, ...rooms].map(place => [place.key, place]));
     this.blocks = groupRooms(rooms);
     this.roomPins = [];
@@ -316,7 +316,10 @@ export class Tour {
       this.dirty = true;
     });
     this.canvas.addEventListener('pointerup', event => {
-      if (press && this.mode === 'aerial' && !this.motion && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) this._pick(event.clientX, event.clientY);
+      if (press && !this.motion && !document.pointerLockElement && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) {
+        if (this.mode === 'aerial') this._pick(event.clientX, event.clientY);
+        else if (this.mode === 'ground') this.onTap?.(event.clientX, event.clientY);
+      }
       press = null;
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.canvas.addEventListener(type, event => { pointers.delete(event.pointerId); pinch = 0; });

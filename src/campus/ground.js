@@ -16,10 +16,13 @@ export class Ground {
     this.walls = new Map();
     this.floors = new Map();
     this.none = [];
+    /** Chỗ đất đã đào thành tầng hầm [x0, x1, z0, z1, đáy]; ngoài các ô này mặt đất ở cao độ 0. */
+    this.pits = [];
   }
 
   /** Nạp `colliders` và `floors` từ file JSON của một khu (tọa độ toàn trường). */
-  add({ colliders = [], floors = [] }) {
+  add({ colliders = [], floors = [], pits = [] }) {
+    this.pits.push(...pits);
     for (const box of colliders) this._index(this.walls, box, RADIUS + 0.2);
     for (const floor of floors) this._index(this.floors, floor, 0);
   }
@@ -39,9 +42,15 @@ export class Ground {
     return cells.get(key(Math.floor(x / CELL) + 512, Math.floor(z / CELL) + 512)) ?? this.none;
   }
 
+  /** Cao độ nền đất tự nhiên hoặc đáy hầm tại (x, z). */
+  base(x, z) {
+    for (const [x0, x1, z0, z1, bottom] of this.pits) if (x > x0 && x < x1 && z > z0 && z < z1) return bottom;
+    return 0;
+  }
+
   /** Mặt đứng cao nhất mà bàn chân ở cao độ `feet` với tới. */
   height(x, z, feet = 0, reach = STEP) {
-    let best = 0;
+    let best = this.base(x, z);
     for (const [x0, x1, z0, z1, start, end, across] of this._near(this.floors, x, z)) {
       if (x < x0 || x > x1 || z < z0 || z > z1) continue;
       const t = across ? (x - x0) / (x1 - x0) : (z1 - z) / (z1 - z0);
@@ -61,6 +70,8 @@ export class Ground {
    * bước `reach` mà thấp hơn đầu cũng chặn, để không chui vào dưới nền nhà hay gầm cầu thang.
    */
   blocked(x, z, feet, radius = RADIUS, reach = STEP) {
+    // Đang ở dưới hầm mà bước ra ngoài phạm vi đã đào: là vách đất.
+    if (feet + reach < 0 && this.base(x, z) === 0) return true;
     for (const [x0, x1, z0, z1, start, end, across] of this._near(this.floors, x, z)) {
       if (x < x0 || x > x1 || z < z0 || z > z1) continue;
       const height = start + (end - start) * (across ? (x - x0) / (x1 - x0) : (z1 - z) / (z1 - z0));
