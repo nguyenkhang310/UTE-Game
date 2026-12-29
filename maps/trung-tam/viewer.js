@@ -29,7 +29,7 @@ async function start() {
   renderer.toneMappingExposure = isZoneA ? 1.09 : 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = !isZoneA;
+  renderer.shadowMap.autoUpdate = Boolean(night) || !isZoneA;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 290);
@@ -51,12 +51,14 @@ async function start() {
   });
 
   const { colliders, floors, views, limits, lamps, landmarkLights } = prepareCampus(scene, model.scene, renderer, isZoneA);
-  night?.detailNight(scene, model.scene);
+
   // Reserve two of the six night lights for the illuminated rooftop sign.
   const updateLighting = isZoneA
-    ? trackShadowArea(night ? night.lightNight(scene) : createDayLighting(scene, renderer), renderer, camera)
+    ? (night ? night.detailNight(scene, model.scene)
+      : trackShadowArea(createDayLighting(scene, renderer), renderer, camera))
     : createLocalLighting(scene, [...lamps, ...campusLampAnchors(mapId)],
       CONFIG.render.localLightCount - landmarkLights.length);
+  if (night) night.lightNight(scene);
   const sound = canvas.dataset.sound === 'khu-a'
     ? (await import('../khu-a/sound.js')).courtyardSound(camera, model.scene) : null;
   const keys = new Set();
@@ -85,13 +87,19 @@ async function start() {
     return highestReachable;
   }
 
+  function gapTo(area, x, z) {
+    const dx = x - THREE.MathUtils.clamp(x, area.minX, area.maxX);
+    const dz = z - THREE.MathUtils.clamp(z, area.minZ, area.maxZ);
+    return dx * dx + dz * dz;
+  }
+
   function blocked(x, z) {
     if (layered && footHeight - floorHeight(x, z) > .30) return true;
     return colliders.some((area) => {
       if (layered && (footHeight >= area.top || footHeight + eyeHeight < area.bottom)) return false;
-      const dx = x - THREE.MathUtils.clamp(x, area.minX, area.maxX);
-      const dz = z - THREE.MathUtils.clamp(z, area.minZ, area.maxZ);
-      return dx * dx + dz * dz < radius * radius;
+      const gap = gapTo(area, x, z);
+      // Đang lỡ chạm sẵn (điểm đứng sát tường) thì vẫn cho bước ra xa hoặc men theo tường.
+      return gap < radius * radius && gap < gapTo(area, camera.position.x, camera.position.z) - 1e-9;
     });
   }
 
@@ -139,13 +147,15 @@ async function start() {
     needsRender = true;
     notice.textContent = '';
     menu.hidden = true;
-    tour?.setWalking(true);
+    if (tour) tour.setWalking(true);
+    else document.body.classList.add('tour-walking');
   });
   controls.addEventListener('unlock', () => {
     sound?.pause();
     keys.clear();
     menu.hidden = Boolean(tour?.active);
-    tour?.setWalking(false);
+    if (tour) tour.setWalking(false);
+    else document.body.classList.remove('tour-walking');
     enter.textContent = 'Tiếp tục';
     if (!menu.hidden) enter.focus();
   });
@@ -167,6 +177,7 @@ async function start() {
 
   resize();
   goTo(canvas.dataset.startView);
+  if (isZoneA) goTo(new URL(location.href).searchParams.get('view'));
   enter.textContent = 'Đi bộ';
   enter.disabled = false;
   if (!isZoneA) {

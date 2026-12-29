@@ -34,6 +34,9 @@
 }
 
 .campus-name {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
   margin: 0 0 .65rem;
   color: #92c1de;
   font-size: .78rem;
@@ -71,6 +74,8 @@
   box-shadow: 0 1rem 2rem #080e1350;
   transition: border-color .2s, background-color .2s;
 }
+
+.campus-card { grid-column: 1 / -1; min-height: clamp(18rem, 42vw, 30rem); }
 
 .map-card:hover { border-color: #abd7f2; }
 .map-card:focus-visible, .map-switch:focus-visible {

@@ -523,7 +523,8 @@ for z in (53.73,55.17,56.63):
     sign_frame.box((0,48.23,z),(23.1,.08,.055),frame)
 round_badge(sign_frame,-10.28,47.98,55.53,.91,sign_logo)
 text('Tên dưới phù hiệu mái','HCMUTE',(-10.28,47.94,54.22),paper,tower_front,bold,1.72,.30,depth=.018)
-for x in (-6.2,6.2):
+# Đèn đối xứng quanh tâm chữ và nằm ngoài dòng hai, nhìn từ sân không che chữ.
+for x in (-6.2,9.3):
     sign_frame.tube([(x,48.45,53.18),(x,46.88,53.18)],.038,steel,8)
     sign_frame.box((x,46.88,53.26),(1.05,.30,.16),frame)
     sign_frame.box((x,46.88,53.35),(.91,.23,.025),sign_white)
@@ -827,7 +828,7 @@ for i in range(12):
     facade.box((x,47.377,z),(.98,.02,.188),led if i%2 else paper)
 facade.finish(noShadow=True)
 text('LED phía trước sảnh','Happy Birthday to you',(1.28,47.373,5.60),blue,portico_group,italic,3.32,.26,depth=.002)
-text('LED · Tên trường','TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HCM',(-2.58,47.371,5.60),
+text('LED · Tên trường','TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM',(-2.58,47.371,5.60),
      blue,portico_group,bold,2.39,.137,depth=.002)
 
 interior=Mesh('Sảnh thông tầng, nền đá và cầu hành lang',lobby_group)
@@ -1221,7 +1222,7 @@ for x in (-10.26,10.26):
     plaques.tube([(x-2.66,30.43,1.105),(x+2.66,30.43,1.105)],.039,granite_black,7)
     round_badge(plaques,x-2.08,30.35,.75,.144,logo)
     text('Chữ HCMUTE trên bia','HCMUTE',(x,30.335,.81),gold,land_group,bold,1.45,.213,depth=.006)
-    label='ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH' if x<0 else 'HCMC UNIVERSITY OF TECHNOLOGY AND EDUCATION'
+    label='ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HỒ CHÍ MINH' if x<0 else 'HCMC UNIVERSITY OF TECHNOLOGY AND ENGINEERING'
     text('Dòng tên trên bia',label,(x,30.27,.56),gold,land_group,bold,4.06,.131,depth=.006)
     bounds(x-2.68,x+2.68,30.15,31.26)
 plaques.finish()

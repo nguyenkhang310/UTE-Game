@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0e14">
+  <title>Toàn khuôn viên về đêm · HCMUTE</title>
+  <link rel="icon" href="../../assets/hcmute-logo-nho.png" type="image/png">
+  <link rel="stylesheet" href="../../styles/campus.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../vendor/three/three.module.js",
+        "three/addons/": "../../vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body data-mode="loading">
+  <canvas id="scene" aria-label="Khuôn viên HCMUTE ban đêm. Kéo để nhìn quanh."></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="pins" aria-label="Các điểm trên mô hình"></div>
+  <div id="hotspots" aria-label="Lối đi tiếp"></div>
+
+  <header class="bar">
+    <a class="brand" href="../index.html"><img src="../../assets/hcmute-logo-nho.png" alt="" width="42" height="42"><strong>HCMUTE</strong><span>Chọn bản đồ</span></a>
+    <div class="bar-actions">
+      <button id="overview" type="button">Toàn cảnh <kbd>M</kbd></button>
+      <button id="back-down" type="button">Về chỗ đang đứng <kbd>M</kbd></button>
+      <details class="settings">
+        <summary>Tùy chọn</summary>
+        <div>
+          <button id="quality" type="button">Đồ họa: Đẹp</button>
+          <button id="sound" type="button" aria-pressed="true">Âm thanh: Bật</button>
+          <button id="scare" type="button" aria-pressed="true">Sự kiện ma: Bật</button>
+          <button id="toggle-map" type="button" aria-pressed="true">Bản đồ nhỏ <kbd>N</kbd></button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <nav id="places" aria-label="Danh sách địa điểm">
+    <h1>Khuôn viên về đêm</h1>
+    <p class="intro">Bấm một điểm hoặc số phòng để bay vào xem. Bấm một tòa nhà để mở danh sách phòng. Kéo để xoay, cuộn để phóng to.</p>
+    <input id="filter" type="search" placeholder="Tìm địa điểm hoặc số phòng" aria-label="Tìm địa điểm hoặc số phòng" autocomplete="off">
+    <div class="tabs">
+      <button id="tab-places" type="button" aria-pressed="true">Địa điểm</button>
+      <button id="tab-rooms" type="button" aria-pressed="false">Phòng học</button>
+    </div>
+    <div id="lists">
+      <div id="place-list"></div>
+      <div id="room-mode" role="group" aria-label="Khi bấm số phòng" hidden>
+        <button id="room-visit" type="button" aria-pressed="true">Vào phòng</button>
+        <button id="room-guide" type="button" aria-pressed="false">Chỉ đường</button>
+      </div>
+      <div id="room-list"></div>
+    </div>
+    <p id="no-place" hidden>Không có địa điểm nào khớp.</p>
+  </nav>
+
+  <div class="view-tools" aria-label="Điều khiển toàn cảnh">
+    <button id="zoom-in" type="button" aria-label="Phóng to">+</button>
+    <button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button>
+    <button id="reset-view" type="button">Góc ban đầu</button>
+    <button id="toggle-routes" type="button" aria-pressed="true">Đường đi</button>
+  </div>
+
+  <section id="card" aria-live="polite">
+    <p id="card-group"></p>
+    <h2 id="card-title"></h2>
+    <p id="card-detail"></p>
+    <div class="card-actions">
+      <button id="walk" type="button">Đi bộ</button>
+      <button id="torch" type="button" aria-pressed="false">Đèn pin: <span id="torch-state">Tắt</span> <kbd>F</kbd></button>
+    </div>
+    <div id="nearby" aria-label="Điểm kế bên"></div>
+  </section>
+
+  <canvas id="minimap" width="360" height="360" aria-hidden="true"></canvas>
+  <div id="guide" hidden><span id="guide-text"></span><button id="stop-guide" type="button">Tắt chỉ đường</button></div>
+  <p id="place-name" aria-live="polite"></p>
+  <div class="aim" aria-hidden="true"></div>
+  <p id="prompt" role="status"></p>
+  <p id="subtitle" role="status"></p>
+  <p class="keys"><kbd>WASD</kbd> đi · <kbd>Shift</kbd> chạy · <kbd>Space</kbd> nhảy · <kbd>F</kbd> đèn pin · <kbd>M</kbd> toàn cảnh · <kbd>Esc</kbd> nhả chuột</p>
+
+  <div id="loading" role="status">
+    <img class="loading-logo" src="../../assets/hcmute-logo.png" alt="Logo HCMUTE" width="112" height="112">
+    <p class="loading-name">HCMUTE</p>
+    <div class="track"><div id="bar"></div></div>
+    <p id="loading-text">Đang mở khuôn viên…</p>
+  </div>
+  <script type="module" src="../../src/campus/main.js"></script>
+</body>
+</html>

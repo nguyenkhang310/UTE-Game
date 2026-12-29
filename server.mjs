@@ -1,6 +1,6 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 // Static server tối giản, không phụ thuộc package ngoài.
 // Chạy: npm run dev  ->  http://localhost:8000
@@ -24,6 +24,7 @@ const MIME = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.bin': 'application/octet-stream',
+  '.wasm': 'application/wasm',
 };
 
 const server = createServer((request, response) => {
@@ -36,7 +37,7 @@ const server = createServer((request, response) => {
     }
 
     const filePath = normalize(join(root, pathname));
-    if (!filePath.startsWith(root)) {
+    if (!filePath.startsWith(root + sep)) {
       response.writeHead(403).end('Forbidden');
       return;
     }
@@ -47,12 +48,23 @@ const server = createServer((request, response) => {
       return;
     }
 
+    // Tệp chưa đổi thì trình duyệt dùng lại bản đã lưu, khỏi tải lại các file .glb lớn.
+    const headers = { 'Cache-Control': 'no-cache', ETag: `"${stats.size}-${Math.round(stats.mtimeMs)}"` };
+    if (request.headers['if-none-match'] === headers.ETag) {
+      response.writeHead(304, headers).end();
+      return;
+    }
+
     response.writeHead(200, {
+      ...headers,
       'Content-Type': MIME[extname(filePath).toLowerCase()] || 'application/octet-stream',
       'Content-Length': stats.size,
-      'Cache-Control': 'no-cache',
     });
-    createReadStream(filePath).pipe(response);
+    if (request.method === 'HEAD') {
+      response.end();
+      return;
+    }
+    createReadStream(filePath).on('error', () => response.destroy()).pipe(response);
   } catch {
     response.writeHead(404).end('Not found');
   }

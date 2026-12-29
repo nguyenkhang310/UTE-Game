@@ -2,6 +2,8 @@
 // References: https://360.hcmute.edu.vn/ and VR360 HCMUTE (2026-11-26).
 // Tour links establish adjacency, not surveyed distances. See docs/campus-tour.md.
 export const CAMPUS_MAPS = {
+  // Bản ghép cả trường, có trang riêng trong src/campus/.
+  'khuon-vien': { title: 'Toàn khuôn viên', url: 'maps/khuon-vien/index.html' },
   'trung-tam': {
     title: 'Tòa nhà Trung tâm', url: 'maps/trung-tam/index.html',
     target: [20, 0, -15], span: [255, 190], elevation: 0.96,

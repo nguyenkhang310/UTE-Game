@@ -1,6 +1,6 @@
 # UTE Game
 
-Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu A, Khu B, Tòa nhà Trung tâm và Khu E dùng ánh sáng ban đêm và đèn pin. Khu B có giọng thì thầm và tương tác ở miếu. Khu A có sự kiện âm thanh dưới mái che.
+Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Bản đồ **Toàn khuôn viên** nối mọi khu thành một cảnh liền; bốn bản đồ riêng từng khu vẫn giữ để làm và thử từng phần. Tất cả dùng ánh sáng ban đêm và đèn pin. Khu B có giọng thì thầm và tương tác ở miếu. Khu A có sự kiện âm thanh dưới mái che.
 
 ## Chạy và tìm đúng bản đồ
 
@@ -10,6 +10,7 @@ Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu A, 
 | Đường dẫn | Mã chạy | Tài nguyên chính |
 | --- | --- | --- |
 | `/index.html` (Khu B) | `index.html`, `src/main.js`, `styles/main.css` | `assets/khu-b-courtyard.glb`, `mieu-tho-audio.wav` |
+| `/maps/khuon-vien/index.html` (Toàn khuôn viên) | `src/campus/`, `styles/campus.css` | `maps/khuon-vien/*.glb` và `*.json` |
 | `/` → `/maps/index.html` | Trang chọn bản đồ và giao diện chung trong `maps/maps.css` | Ảnh xem trước từng map |
 | `/maps/trung-tam/index.html` | `maps/trung-tam/viewer.js` và `viewer.css` | `maps/trung-tam/trung-tam.glb` |
 | `/maps/khu-e/index.html` | Dùng chung viewer trong `maps/trung-tam/` | `maps/khu-e/khu-e.glb` |
@@ -17,7 +18,32 @@ Game khám phá góc nhìn thứ nhất mô phỏng khuôn viên HCMUTE. Khu A, 
 
 Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ phục vụ từng tệp theo đường dẫn. Trang gốc `/` chuyển đến menu chọn bản đồ.
 
-## Toàn cảnh 3D và các điểm tham quan
+## Toàn khuôn viên
+
+- Một cảnh gồm Trung tâm, Khu A, B, C, D, E, F, xưởng, ký túc xá và khu dân cư quanh trường. Hệ trục Three.js, mét, gốc trùng gốc map Trung tâm. Chín phần `nen`, `khu-f`, `trung-tam`, `mat-tien`, `khu-a`, `khu-b`, `khu-e`, `noi-that`, `mau` trong `maps/khuon-vien/`, mỗi phần một `.glb` (Draco, WebP) và một `.json` (vật cản, sàn, đèn, điểm nhìn, vật đặt lặp, danh sách phòng). `trung-tam`, `khu-b`, `khu-e` tách từ map riêng; `mat-tien` (mặt trước và hai cánh A1–A5 của tòa Trung tâm) và `khu-a` dựng mới theo ảnh thực tế và ảnh vệ tinh, không lấy từ map Khu A riêng.
+- `src/campus/main.js` khởi tạo; `world.js` nạp và ẩn/hiện theo khoảng cách; `night.js` trời, đèn, bóng; `ground.js` va chạm và cao độ; `walker.js` đi bộ; `paths.js` tìm đường; `tour.js` toàn cảnh, bay xuống, chỉ đường; `places.js` 70 địa điểm và các cặp điểm kề nhau; `rooms.js` danh mục 296 phòng lấy từ trường `classes` trong JSON; `horror.js` sự kiện dọa. `window.__campus` mở các đối tượng này trong DevTools; `__campus.director.play('blackout')` (hoặc `steps`, `figure`) thử một sự kiện.
+- Kéo để xoay, cuộn để phóng, bấm điểm để bay xuống, **Đi bộ** để khóa chuột. Bấm một tòa nhà hoặc thẻ **Phòng học** để chọn phòng theo tầng, vào thẳng phòng hoặc nhờ chỉ đường tới cửa. **M** toàn cảnh, **F** đèn pin, **E** thắp nhang, **N** bản đồ nhỏ, Space nhảy, Shift chạy, Esc nhả chuột. `?view=<key>` vào thẳng một điểm; phòng có key dạng `phong-f1-603`, `phong-e503`.
+- `ground.js` là luật va chạm chung của game và công cụ dựng tuyến: bước lên tối đa 0,34 m, sàn cao hơn tầm bước mà thấp hơn đầu thì chặn. Cửa và cầu thang hẹp hơn ô lưới 0,75 m đi qua nhờ đường tim trong trường `passes` của JSON: lớp `Hall` (`campus_halls.py`) tự xuất cho mọi cửa phòng và vế thang; cửa hoặc thang dựng tay thì thêm đường tim vào danh sách `passes` của `campus_kit.py` hoặc `STAIRS` của `paths.js`.
+- Các mô-đun dựng của bản đồ chung: `campus_front.py` cổng, công viên trước, gift shop, hàng quán; `campus_wings.py` hai cánh A1–A5 và sân trong; `campus_garden.py` đường sau tòa Trung tâm và vườn hoa có hồ súng; `campus_zone_a.py` Hội trường và Khu A; `campus_upper.py` tầng 2–3 Khu B, tầng 2 Khu C và danh sách phòng tầng trệt có sẵn; `campus_towers.py` bảy tầng trên của F1 và khối trắng Khu E; `campus_halls.py` hành lang, phòng, cửa, cầu thang dùng chung; `campus_vehicles.py` ô tô theo dáng dàn xe VinFast (`xe0`–`xe6`) và xe máy (`xm0`–`xm2`), đầu xe quay về +x, mỗi mẫu có bản gần và bản xa. Hàm `skin()` tự quay mặt lưới ra ngoài; đừng thêm mặt bằng tay mà không kiểm tra chiều, vật liệu xe ẩn mặt sau nên mặt lộn sẽ nhìn xuyên thấu.
+- Tầng sảnh tòa Trung tâm thông thẳng sang hai sân trong A2–A3 và A4–A5: vách kính trong suốt có hai khoảng mở mỗi bên, chỉ còn lõi thang máy ở giữa. Kích thước nằm ở `HALL`, `CORE`, `CLEAR` trong `campus_wings.py`; đổi thì sửa cả ô khoét của `trung-tam` trong `layout.json`.
+- JSON của mỗi phần còn có `classes` (mã phòng, loại, tòa, tầng, điểm đứng, hướng nhìn), `rooms` (hộp phòng), `sealed` (tòa kín: đứng trong tầng nào chỉ vẽ tầng đó). `world.js` ẩn đồ đạc theo ô 9 m, theo tầng và theo khung nhìn; khi thêm vật lớn hơn ô thì kiểm tra có bị mất khi quay đầu không.
+- Phòng học và xưởng nằm trong `tools/campus_rooms.py`, đồ đạc trong `tools/campus_furniture.py`. Mọi lớp dùng chung hàm `classroom()` để giống nhau. Trong phòng: `u` trái sang phải khi nhìn lên bảng, `v` từ bảng ra cuối phòng, `h` từ sàn. Mặt trước của đồ quay về −v; áp tường trước xoay π, tường trái −π/2, tường phải +π/2.
+- `maps/khuon-vien/layout.json` ghi vị trí từng khu cũ và các ô khoét (`cut`, `carve`, `cutWalk`, `carveWalk`) để cửa phòng thông với hành lang. Ô khoét tính theo tọa độ khuôn viên; Khu B đặt ở `[10, −297]`. Bước tách giữ lại phần vật cản nằm dưới và trên ô khoét, nên muốn mở cả lối đi ở tầng trệt thì ô `carveWalk` phải bắt đầu từ cao độ dưới sàn. Đổi cửa ở builder Khu B thì sửa cả `HALL_DOORS` trong `campus_rooms.py` và ô khoét ở đây.
+- Logo trường lấy từ `maps/trung-tam/hcmute-emblem.png`. `assets/hcmute-logo.png` (512 px, nền trong suốt) dùng cho biển, cổng, bảng lớp trong cảnh 3D; `assets/hcmute-logo-nho.png` (128 px) dùng cho giao diện và biểu tượng tab. Không vẽ lại logo.
+- Tên vật mẫu trong nhà và ngoài trời không được trùng (ví dụ ghế học là `ghe-hs`, ghế đá là `ghe`); bước dựng `mau` tự báo lỗi nếu trùng.
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+$B -b --python-exit-code 1 -P tools/campus_parts.py -- khu-b          # hoặc trung-tam, khu-e: sau khi xuất lại GLB của khu cũ
+$B -b --python-exit-code 1 -P tools/build_campus.py -- noi-that mau   # hoặc nen, khu-f, khu-a, mat-tien
+node tools/build_campus_routes.mjs                                    # phải báo 0 lỗi: đi thử từng bước 4 cm tới mọi điểm và cả 296 phòng
+node tools/capture_campus.mjs 8000                                    # ảnh bản đồ nhỏ và ảnh bìa, cần máy chủ đang chạy và Chrome
+$B -b --python-exit-code 1 -P tools/build_campus.py -- ghep           # khuon-vien.blend để mở xem toàn trường
+```
+
+`khuon-vien.blend` là kết quả ghép để xem, chỉnh trong đó không đi ngược về game. Muốn đổi cảnh thì sửa builder hoặc `.blend` của từng khu rồi chạy các lệnh trên. Mỗi tệp phải dưới 100 MB để đẩy lên GitHub.
+
+## Toàn cảnh 3D và các điểm tham quan của từng khu
 
 - Cả ba bản đồ mở ở góc nhìn trên cao. `src/tour/campusTour.js` quản lý camera toàn cảnh riêng, mốc bấm, đường chỉ dẫn và chuyển bản đồ; `src/tour/campusTourData.js` giữ dữ liệu mốc và tuyến theo hệ tọa độ Three.js. Giao diện dùng chung trong `styles/tour.css`.
 - Kéo để xoay, cuộn hoặc bấm +/− để thu phóng. Bấm mốc hoặc danh sách để xuống xem, kéo để nhìn quanh rồi bấm **Đi bộ** để khóa chuột. **M** mở/đóng toàn cảnh và giữ vị trí người chơi; **Esc** thoát toàn cảnh hoặc nhả chuột khi đi bộ.
@@ -73,6 +99,7 @@ Dùng URL có `index.html` cho các trang trong `/maps/` vì máy chủ phục v
 | Trung tâm | `tools/build_central_campus.py`, `tools/campus_pitch.py` | `toa-nha-trung-tam.blend`, `maps/trung-tam/trung-tam.glb` |
 | Khu E | `tools/build_zone_e.py` | `khu-e.blend`, `maps/khu-e/khu-e.glb` |
 | Khu A | `tools/build_zone_a.py`, `tools/export_zone_a.py` | `khu-a-demo.blend`, `maps/khu-a/khu-a.glb` |
+| Toàn khuôn viên | `tools/campus_parts.py`, `tools/build_campus.py`, `tools/campus_kit.py`, `tools/campus_halls.py`, các `tools/campus_*.py` khác | `maps/khuon-vien/*.glb`, `*.json`, `khuon-vien.blend` |
 
 Trung tâm và Khu E dùng chung các helper hình học và vật liệu trong `tools/campus_mesh.py`.
 
@@ -93,7 +120,8 @@ blender --background --python-exit-code 1 --python tools/build_zone_e.py
 ## Kiểm tra thay đổi và hiệu năng
 
 - Repo hiện chưa có bộ test tự động. Chạy `node --check <tệp-js>` cho các tệp JS đã sửa và `git diff --check`. Mở trang chọn bản đồ và các entry point liên quan khi thay đường dẫn hoặc tài nguyên dùng chung.
-- Với toàn cảnh, thử cả mốc trên mô hình và danh sách, xoay/zoom/đặt lại, ẩn đường đi, M từ trạng thái đang đi bộ rồi trở lại vị trí cũ. Kiểm tra liên kết Trung tâm ↔ Khu E, `?view=`, màn hình hẹp và tương tác E/F của Khu B sau khi quay về mặt đất. `window.__campus` cung cấp camera, tour, collider và renderer của hai map Trung tâm/Khu E; Khu B dùng `window.__demo.tour`.
+- Với Toàn khuôn viên, chạy `node tools/build_campus_routes.mjs --check`, rồi mở game thử: bay xuống vài điểm, đi qua cửa vào lớp và xưởng, lên tầng 2–3 Khu A, vào vài phòng ở F1 và khối trắng Khu E từ danh sách phòng, chỉ đường, M, F, N, E ở miếu, `?view=` đúng và sai, màn hình hẹp, đổi mức đồ họa.
+- Với toàn cảnh từng khu, thử cả mốc trên mô hình và danh sách, xoay/zoom/đặt lại, ẩn đường đi, M từ trạng thái đang đi bộ rồi trở lại vị trí cũ. Kiểm tra liên kết Trung tâm ↔ Khu E, `?view=`, màn hình hẹp và tương tác E/F của Khu B sau khi quay về mặt đất. `window.__campus` cung cấp camera, tour, collider và renderer của hai map Trung tâm/Khu E; Khu B dùng `window.__demo.tour`.
 - Với Khu B, thử vào game, di chuyển từ bảng khoa tới sân trong, qua lối gạch tới miếu và bấm E ở mặt thờ. Kiểm tra va chạm khi lên bậc hoặc áp sát bồn cây. Bật F, thử đứng yên, quay nhìn và đi bộ.
 - Với Trung tâm, thử đi qua cổng, bậc sảnh và cửa, theo đường dọc qua khe lưới vào sân bóng. Với Khu E, thử đi dọc lối gạch từ đường vào sảnh khoa và từ sân xưởng vào nhà thể thao. Thử đổi điểm đứng và Esc để mở lại menu ở cả hai map.
 - Ngân sách đèn cục bộ là 6: Trung tâm gồm 4 đèn gần người chơi và 2 đèn hắt bảng tên; Khu E có 6 đèn gần người chơi; Khu B có 6 đèn sân và thêm đèn miếu riêng. Bóng đèn pin chỉ được tạo khi bật đèn và cập nhật theo vị trí hoặc góc nhìn. Độ phân giải render có giới hạn riêng cho màn hình mật độ cao. Khi chỉnh chất lượng, đo trong cùng trình duyệt, cùng kích thước cửa sổ, cùng vị trí và thử cả lúc bật lẫn tắt đèn. `window.__demo` cho phép xem camera, trạng thái game và `renderer.info.render` trong DevTools.

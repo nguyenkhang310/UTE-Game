@@ -10,9 +10,10 @@
   pointer-events: none;
 }
 .tour-header > * { pointer-events: auto; }
-.tour-brand { color: #fff; text-decoration: none; text-shadow: 0 2px 12px #14232d; }
-.tour-brand span { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
-.tour-brand small { display: block; margin-top: 3px; font-size: 9px; letter-spacing: .18em; }
+.tour-brand { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; color: #fff; text-decoration: none; text-shadow: 0 2px 12px #14232d; }
+.tour-brand img { grid-row: 1 / 3; }
+.tour-brand span { display: block; align-self: end; font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
+.tour-brand small { display: block; align-self: start; margin-top: 3px; font-size: 9px; letter-spacing: .18em; }
 .tour-maps { display: flex; gap: 3px; padding: 5px; border: 1px solid #ffffff36; border-radius: 30px; background: #102b35ed; box-shadow: 0 6px 25px #071d2333; }
 .tour-maps a { color: #c5d9dd; padding: 9px 15px; border-radius: 25px; font-size: 12px; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .tour-maps a:hover { background: #254650; color: #fff; }
@@ -73,6 +74,7 @@ body:has(.campus-tour) #overlay .copy { font-size: 13px; margin: 12px 0; }
 body:has(.campus-tour) #enter-btn { padding: 12px 16px; font-size: 12px; margin-top: 4px; }
 @media (max-width: 760px) {
   .tour-header { top: 12px; left: 12px; right: 12px; flex-wrap: wrap; gap: 10px; }
+  .tour-brand img { width: 32px; height: 32px; }
   .tour-brand span { font-size: 17px; }
   .tour-brand small { font-size: 8px; }
   .tour-maps { order: 3; width: 100%; justify-content: center; padding: 3px; }

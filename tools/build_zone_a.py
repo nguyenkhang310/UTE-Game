@@ -376,12 +376,15 @@ def gallery_stairs(group, concrete, frame, tile, brick):
 
 def study_gallery(group, concrete, metal, tile):
     wood = material("Gỗ bàn hành lang", (.49, .22, .065))
+    chair = material("Ghế gấp xám trong ảnh", (.40, .43, .41), roughness=.46)
+    steel = material("Ống thép bàn ghế", (.55, .57, .55), roughness=.35)
+    brick = material("Gạch cam khu tự học", (.63, .30, .12))
     soffit = material("Trần mái có sọc", (.32, .34, .32))
     for level, z in (("Tầng trệt", .08), ("Tầng 2", CONNECTOR_SECOND_FLOOR), ("Tầng 3", 2 * FLOOR_HEIGHT)):
         ground = level == "Tầng trệt"
         if level != "Tầng 2":
             box(group,level+" · sàn lát",0,3.5,z,MAIN_WIDTH,END_WIDTH,.14,tile)["ka_walk"] = "floor"
-        width, length = (1.02, 2.4) if ground else (.78, 1.8)
+        width, length = (1.02, 2.4) if ground else (1.18, 1.8)
         stations = (-12,-8,-4,4,8,12) if level == "Tầng 3" else (-8,-4,4,8)
         for x in stations:
             for y in (1.65, 5.35):
@@ -398,17 +401,24 @@ def study_gallery(group, concrete, metal, tile):
                          for dx in (-.81,.81) for dy in (-.96,.96)], metal)
                 else:
                     box(group, level + " · vách gỗ bàn học",x,y,z+.94,.06,1.8,.59,wood)
-                    for chair_x in (x-.65,x+.65):
+                    for chair_x in (x-.85,x+.85):
                         back = -.19 if chair_x < x else .19
                         for chair_y in (y-.44,y+.44):
                             cuboids(group, level + " · ghế rời",
                                 [(chair_x,chair_y,z+.55,.39,.40,.05),
                                  (chair_x+back,chair_y,z+.60,.045,.40,.34)] +
                                 [(chair_x+dx,chair_y+dy,z+.14,.035,.035,.41)
-                                 for dx in (-.16,.16) for dy in (-.16,.16)],metal)
+                                 for dx in (-.16,.16) for dy in (-.16,.16)],chair)
                 cuboids(group, level + " · chân bàn",
                     [(x+dx,y+dy,z+.14,.055,.055,.73)
-                     for dx in (-width*.38,width*.38) for dy in (-length*.43,length*.43)],metal)
+                     for dx in (-width*.38,width*.38) for dy in (-length*.43,length*.43)],steel)
+        # Photo 093952: open study bay ends at an orange brick wall. Keep the
+        # central passage and stair exits clear.
+        if level == "Tầng 3":
+            box(group,"Vách gạch cuối khu tự học",-14.72,3.5,z+.14,.16,5.7,2.90,brick)["ka_walk"]="wall"
+            for y in (1.5,5.5):
+                box(group,"Hộp điện trắng vách tự học",-14.60,y,z+1.8,.08,.30,.40,concrete)
+            box(group,"Vách lửng phân khu tự học",-8.2,3.5,z+.14,.15,2.2,.42,concrete)["ka_walk"]="wall"
 
     top = 2 * FLOOR_HEIGHT + .14
     for y in (.18, END_WIDTH-.18):
@@ -431,7 +441,8 @@ def study_gallery(group, concrete, metal, tile):
 
 def sample_classroom(group, concrete, frame):
     # Provisional location at the front of the left wing, with a gallery entrance.
-    blue = material("Ghế học nhựa xanh", (.025,.24,.55))
+    blue = material("Ghế học xám", (.40,.43,.41))
+    wood = material("Mặt bàn gỗ lớp học", (.52,.28,.10))
     board = material("Bảng lớp xanh", (.032,.12,.083))
     screen = material("Màn hình lớp", (.035,.037,.04))
     brick = material("Gạch đỏ cam hành lang", (.50,.21,.12))
@@ -461,7 +472,7 @@ def sample_classroom(group, concrete, frame):
     clock.location = (-11.67,7.31,2.72)
     for x in (-13.32,-10.47):
         for y in (9.25,11.10,12.95,14.80):
-            desk = box(group,"Bàn đôi lớp mẫu",x,y,.94,1.82,.64,.065,concrete)
+            desk = box(group,"Bàn đôi lớp mẫu",x,y,.94,1.82,.64,.065,wood)
             desk["ka_walk"] = "wall"
             cuboids(group,"Khung bàn học",[(x+dx,y+dy,.22,.05,.05,.72)
                     for dx in (-.78,.78) for dy in (-.23,.23)],frame)
@@ -495,6 +506,7 @@ def long_building(zones, shared, palette, brick, tile):
     outer_x = MAIN_WIDTH / 2
     inner_x = outer_x - WING_WIDTH
     middle_length = MAIN_LENGTH - 2 * END_WIDTH
+    handrail = material("Tay vịn nâu đỏ", (.28,.065,.035))
     for side in (-1, 1):
         group = zones[7 if side < 0 else 9]
         # The classroom walls sit behind the courtyard-facing galleries.
@@ -517,9 +529,12 @@ def long_building(zones, shared, palette, brick, tile):
                 z - 0.16, WING_WIDTH + 0.12, middle_length, 0.20, concrete)
             if floor:
                 box(group, "Lan can sân trong", side * inner_x, MAIN_LENGTH / 2,
-                    z + 0.08, 0.16, middle_length, 0.77, concrete)
+                    z + 0.08, 0.16, middle_length, 0.26, concrete)
                 box(group, "Tay vịn sân trong", side * inner_x, MAIN_LENGTH / 2,
-                    z + 0.92, 0.11, middle_length, 0.075, frame)
+                    z + 0.92, 0.11, middle_length, 0.075, handrail)["ka_walk"] = "wall"
+                cuboids(group, "Song trắng lan can theo ảnh",
+                        [(side*inner_x, END_WIDTH+i*.40, z+.34, .04,.04,.58)
+                         for i in range(int(middle_length/.40)+1)], concrete)
             start = 17 if side < 0 and floor == 0 else END_WIDTH
             box(group, "Chân tường gạch hành lang", inside_wall, (MAIN_LENGTH-END_WIDTH+start)/2, z,
                 .085, MAIN_LENGTH-END_WIDTH-start, .89, brick)
@@ -705,6 +720,64 @@ def courtyard_details(garden, approach, bench, stone, metal):
                 for i in range(-5,6)],metal)
 
 
+
+def photo_details(zones, surfaces, bench):
+    """December 1 photos: tiled galleries, bridge seating and planted court."""
+    cream = surfaces["paint"]
+    stone = surfaces["stone"]
+    tile = surfaces["tile"]
+    aluminum = material("Inox ghế cầu nối", (.55,.57,.54), roughness=.36)
+    green = material("Lá sen và hàng rào thấp", (.12,.29,.045))
+    petals = material("Hoa hồng tím sân vườn", (.61,.045,.27))
+    blue = material("Gạch men xanh hồ sen", (.025,.38,.56), roughness=.28)
+    water = material("Mặt nước hồ sen", (.018,.16,.14), roughness=.18)
+    earth = material("Đá non bộ", (.13,.14,.105))
+    # Bridge in 093855–093907: three benches on either side, clear central aisle.
+    bridge = zones[6]
+    for x in (-3.8,0,3.8):
+        for y in (-.50,7.40):
+            obj = bpy.data.objects.new("Ghế đá cầu nối theo ảnh", bench)
+            bridge.objects.link(obj)
+            obj.location=(x,y,CONNECTOR_SECOND_FLOOR+.14)
+            obj.rotation_euler.z=0 if y<0 else math.pi
+            obj["ka_walk"]="wall"
+    # Drain channels run along the gallery edges.
+    for side in (-1,1):
+        for floor in range(FLOORS):
+            z=.22+floor*FLOOR_HEIGHT
+            cuboids(zones[7 if side<0 else 9], "Rãnh thoát nước hành lang",
+                    [(side*6.85,7+i*.24,z,.12,.026,.012)
+                     for i in range(192)],aluminum)
+            # AC units and downpipes visible above the classroom doors.
+            for y in (10,22,34,46):
+                box(zones[7 if side<0 else 9],"Dàn nóng điều hòa",
+                    side*7.93,y,z+2.12,.52,.77,.52,cream)
+                cuboids(zones[7 if side<0 else 9],"Khe dàn nóng",
+                    [(side*7.65,y,z+2.18+i*.045,.015,.64,.018) for i in range(8)],aluminum)
+    # Pond seen in 092434 is placed inside the planted strip, away from walkways.
+    garden=zones[8]
+    x,y=1.7,28
+    disc(garden,"Bể sen men xanh",x,y,.20,1.72,.28,blue)["ka_walk"]="wall"
+    disc(garden,"Viền đá hồ sen",x,y,.48,1.78,.08,stone)
+    disc(garden,"Nước hồ sen",x,y,.565,1.60,.012,water)
+    for n in range(19):
+        a=n*2.39996;r=.45+(n%4)*.29
+        disc(garden,"Lá sen",x+r*math.cos(a),y+r*math.sin(a),.59,.22,.012,green,12)
+    for n in range(5):
+        a=n*2.39996
+        rock=box(garden,"Đá non bộ",x+.35*math.cos(a),y+.35*math.sin(a),.58,.36,.44,.65+(n%3)*.30,earth)
+        rock.rotation_euler.z=a
+    # White flower pots line the garden without encroaching on the gallery.
+    for side in (-1,1):
+        for i in range(14):
+            x,y=side*4.95,10+i*2.8
+            disc(garden,"Chậu hoa trắng",x,y,.20,.18,.24,cream,12)
+            disc(garden,"Tán cây chậu hoa",x,y,.43,.23,.10,green,12)
+            for k in range(5):
+                a=k*math.tau/5
+                disc(garden,"Bông hoa",x+.15*math.cos(a),y+.15*math.sin(a),.55,.055,.014,petals,6)
+
+
 def camera(group, name, location, target, *, lens=32, ortho=None):
     data = bpy.data.cameras.new(name)
     data.lens = lens
@@ -883,7 +956,7 @@ def build():
     brick, tile, stone = surfaces["brick"], surfaces["tile"], surfaces["stone"]
     asphalt = material("Nhựa đường", (.060, .066, .071), (.13, .14, .14), 2.0, .57, weather=True)
     glass = material("Kính xanh xám", (.087, .17, .20), roughness=.29)
-    frame = material("Cửa và tay vịn", (.14, .25, .25))
+    frame = material("Nhôm cửa nâu đậm", (.16, .12, .095))
     turquoise = material("Tôn xanh nhạt", (.15, .29, .30), (.24, .39, .42), 1.6, .48, weather=True)
     trim = material("Diềm tôn xanh", (.35, .49, .49))
     dark_red = material("Tôn đỏ cũ", (.22, .086, .061), (.38, .19, .13), .85)
@@ -949,6 +1022,7 @@ def build():
             trees.append((side * (20.8 + (i % 3) * 1.55), y, 2.9 + (i % 4) * .38))
     plant_trees(zones, trees, tree_models)
     courtyard_details(zones[8], court, bench, stone, frame)
+    photo_details(zones, surfaces, bench)
     walk_limits(markers, -44, 44, -50, 65)
     view_marker(markers, "via-he", (12, -42.2, 1.763), (12, -16, 1.763))
     view_marker(markers, "san-nho", (7.6, -15.5, 1.76), (7.6, -4, 1.76))

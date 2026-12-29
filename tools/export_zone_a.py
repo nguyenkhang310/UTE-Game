@@ -1,5 +1,7 @@
 """Export the saved Khu A scene, including hand edits. Run in background Blender."""
 import sys
+import math
+from collections import defaultdict
 import tempfile
 from pathlib import Path
 
@@ -48,6 +50,7 @@ def export():
     stage = bpy.data.scenes.new('Khu A · Export')
     proxies = []
     links = []
+    batches = []
     try:
         for obj in objects:
             stage.collection.objects.link(obj)
@@ -60,6 +63,36 @@ def export():
         for obj in objects:
             if obj.get('ka_proxy_only'):
                 stage.collection.objects.unlink(obj)
+
+        # Batch static fixtures by source collection and storey, after creating
+        # individual walk proxies. Copies keep the editable Blender scene intact.
+        groups = defaultdict(list)
+        for obj in objects:
+            if obj.type != 'MESH' or obj.get('ka_proxy_only') or len(obj.data.materials) != 1:
+                continue
+            if obj.children:
+                continue  # Vùng âm thanh gắn vào mái che sẽ mất nếu vật cha bị gộp.
+            if len(obj.data.polygons) > 4000:
+                continue  # Keep large trees individually culled.
+            center = obj.matrix_world @ (sum((Vector(v) for v in obj.bound_box), Vector()) / 8)
+            key = (obj.users_collection[0].name, obj.data.materials[0].name,
+                   math.floor(center.z / 3.15))
+            groups[key].append(obj)
+        for group in groups.values():
+            if len(group) < 2:
+                continue
+            bpy.ops.object.select_all(action='DESELECT')
+            for obj in group:
+                copy = obj.copy()
+                copy.data = obj.data.copy()
+                stage.collection.objects.link(copy)
+                stage.collection.objects.unlink(obj)
+                copy.select_set(True)
+            bpy.context.view_layer.objects.active = copy
+            bpy.ops.object.join()
+            copy.name = 'Lot · ' + group[0].users_collection[0].name
+            copy['ka_walk'] = ''
+            batches.append(copy)
 
         # glTF cannot encode the procedural Noise ramps. Use the builder's base colours.
         materials = {slot.material for obj in objects for slot in obj.material_slots if slot.material}
@@ -86,6 +119,11 @@ def export():
         bpy.context.window.scene = scene
         for proxy in proxies:
             bpy.data.objects.remove(proxy, do_unlink=True)
+        for batch in batches:
+            data = batch.data
+            bpy.data.objects.remove(batch, do_unlink=True)
+            if data.users == 0:
+                bpy.data.meshes.remove(data)
         bpy.data.scenes.remove(stage)
 
 

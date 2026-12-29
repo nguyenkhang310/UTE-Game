@@ -1,6 +1,32 @@
 # Điều hướng toàn cảnh khuôn viên
 
-Trung tâm, Khu E và Khu B dùng trời đêm âm u, sương mù xanh đen và đèn pin phím F. Có thể quan sát ba map từ trên cao, chọn điểm xuống đất và đi bộ. Camera toàn cảnh tách khỏi camera người chơi; trở lại toàn cảnh không làm mất vị trí đang đứng. Khu A mở ở mặt đất, có ánh sáng ban ngày và âm thanh dưới mái che. Tài nguyên và Three.js đều phục vụ từ repo.
+## Bản đồ Toàn khuôn viên
+
+`/maps/khuon-vien/index.html` ghép cả trường thành một cảnh liền về đêm: nhìn từ trên xuống, bấm một trong 70 điểm hoặc một trong 296 phòng để bay xuống, rồi đi bộ sang khu khác mà không phải tải lại trang. Cách dựng và luật va chạm nằm trong mục *Toàn khuôn viên* của `AGENTS.md`.
+
+### Nguồn đối chiếu của tuyến Trung tâm → Khu A
+
+| Khu vực | Nguồn | Cách áp dụng |
+| --- | --- | --- |
+| Đường, vườn, khối nhà từ cổng tới Khu B | Ảnh vệ tinh Esri World Imagery | Vị trí và kích thước mặt bằng, đường cong quanh vườn, dãy mái, hàng cây |
+| Mặt trước tòa Trung tâm, hai cánh A1–A5, sân trong | Ảnh nhóm chụp tại trường | Số tầng, màu tường, lam, lan can, hành lang quanh giếng trời, biển phòng |
+| Đường sau tòa Trung tâm, vườn hoa, Hội trường, Khu A | Ảnh nhóm chụp tại trường | Hồ súng lát gạch men xanh, lối gạch, ghế đá, cột và mái che, màu sơn từng dãy |
+| Tên và số tầng các tòa | [Trang giới thiệu của trường](https://en.hcmute.edu.vn/ArticleId/e76aa879-2a68-45ac-adb2-54ca015b8e90/facts-and-figures), [Znews](https://znews.vn/khong-gian-dep-ngo-ngang-ben-trong-dh-dao-tao-ky-su-hang-dau-phia-nam-post1649183.html) | Đối chiếu tòa Trung tâm, F1 và không gian chung |
+
+Phần chưa có ảnh nên là phỏng đoán: cách đánh số A2/A3, vị trí nhà vệ sinh, bố trí phòng trong A1, số phòng Khu B và Khu D ngoài B106A và B109, số phòng Khu C, chia phòng và số phòng các tầng trên của F1 và khối trắng Khu E, tháp thang ngoài của khối trắng, tên các quán và hàng trong gift shop. Logo trên trụ cổng cũng chưa thấy rõ trong ảnh, đang dùng logo có sẵn trong dự án.
+
+### Nguồn đối chiếu của lớp học và xưởng
+
+| Không gian | Nguồn | Cách áp dụng |
+| --- | --- | --- |
+| Lớp học Khu A, B, D | Ảnh nhóm chụp tại trường | Một kiểu chung: bảng xanh có màn hình giữa, bàn đôi vân gỗ, ghế nhựa xanh, trần tấm, điều hòa âm trần, phù hiệu cạnh bảng |
+| Xưởng cơ khí, ô tô, nhiệt lạnh, in, điện, tự động hóa, lab hóa, thư viện, sảnh F1 | Panorama trong tour VR360 | Dựng lại bố trí, màu tường và sàn, loại máy, vị trí cửa và đèn |
+
+Panorama và ảnh chỉ dùng để đối chiếu, không nằm trong bản chơi. Kích thước phòng ước lượng từ ảnh. Tên hãng trên máy được thay bằng chữ chung. Cảnh không có người. Vị trí từng xưởng trong tòa nhà theo điểm chụp của tour, chưa đo thực địa.
+
+## Ba bản đồ riêng từng khu
+
+Trung tâm, Khu E và Khu B dùng trời đêm âm u, sương mù xanh đen và đèn pin phím F. Có thể quan sát ba map từ trên cao, chọn điểm xuống đất và đi bộ. Camera toàn cảnh tách khỏi camera người chơi; trở lại toàn cảnh không làm mất vị trí đang đứng. Khu A mở ở mặt đất, có đèn hành lang ban đêm và âm thanh dưới mái che. Tài nguyên và Three.js đều phục vụ từ repo.
 
 ## Nguồn đối chiếu và giới hạn
 
@@ -27,7 +53,7 @@ Trung tâm, Khu E và Khu B dùng trời đêm âm u, sương mù xanh đen và 
 
 Builder đặt tâm cổng Blender `(-40,-39,0)`, lối mở ô tô X=`-43.8`, đường Võ Văn Ngân chạy ngang phía trước. Tuyến đi qua cổng, nhánh cong, sân trước và sảnh được cập nhật cùng collider, giới hạn đi bộ, điểm bắt đầu và đường gợi ý. Các khoảng cách từ liên kết panorama không được xem là số đo mét. Khu B/E chưa được đo lại toàn bộ bằng nguồn mới.
 
-Liên kết panorama cho biết điểm kề nhau và hướng nhìn, không cung cấp phép đo khoảng cách hay lưới 3D. Vị trí trong game vẫn theo mô hình ước lượng từ ảnh/video. Đường nét đứt là tuyến gợi ý trên map hiện tại, không phải kết quả đo đạc thực địa. Chuyển Trung tâm–E tải trang map tương ứng; đây chưa phải một cảnh liên tục của toàn trường.
+Liên kết panorama cho biết điểm kề nhau và hướng nhìn, không cung cấp phép đo khoảng cách hay lưới 3D. Vị trí trong game vẫn theo mô hình ước lượng từ ảnh/video. Đường nét đứt là tuyến gợi ý trên map hiện tại, không phải kết quả đo đạc thực địa. Chuyển Trung tâm–E tải trang map tương ứng; muốn đi liền mạch thì dùng bản đồ Toàn khuôn viên.
 
 Điều hướng và bầu không khí đêm được áp dụng khi chạy game. Cổng, đường vào Trung tâm và bảng tên trên đỉnh tháp đã dựng lại trong builder và xuất cả GLB/Blender theo ảnh mới người dùng cung cấp. Không tải ảnh panorama của bên thứ ba vào bản chơi và không gọi dịch vụ VR360 lúc chạy game.
 
